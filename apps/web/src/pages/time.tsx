@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, Play, Plus, Receipt, Square, Timer } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCustomerOptions, useList, useMembers, useProjectOptions, memberName } from '@/lib/hooks';
+import { useAction, useList, useMembers, useProjectOptions, memberName } from '@/lib/hooks';
 import type { TimeEntry } from '@/lib/types';
 import { fmtDate, inr, num, toDateInput } from '@/lib/utils';
 import { Badge, Button, Card, Checkbox, Dialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Pagination, Select, Switch, Table, TBody, TD, TH, THead, Toolbar, TR, Textarea } from '@/components/ui';
@@ -103,7 +104,6 @@ export function TimeTrackingPage() {
 }
 
 export function InvoiceUnbilledDialog({ open, onOpenChange, onCreated, customerId: fixed }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: (invoiceId: string) => void; customerId?: string }) {
-  const customers = useCustomerOptions(open);
   const [customerId, setCustomerId] = useState(fixed ?? '');
   const data = useQuery({ queryKey: ['unbilled', customerId], enabled: open && !!customerId, queryFn: () => api.get<{ time: (TimeEntry & { project: { name: string; hourlyRate: string | null } })[]; expenses: { id: string; date: string; total: string; amount: string; markupPct: string; category: { name: string } | null; vendor: string | null }[] }>(`/customers/${customerId}/unbilled`) });
   const [sel, setSel] = useState<Record<string, boolean>>({});
@@ -115,7 +115,7 @@ export function InvoiceUnbilledDialog({ open, onOpenChange, onCreated, customerI
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Invoice unbilled time and expenses" size="lg"
       footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={() => create.mutate()} loading={create.isPending} disabled={!Object.values(sel).some(Boolean)}>Create draft invoice</Button></>}>
-      {!fixed && <Field label="Customer"><Select value={customerId} onChange={(e) => setCustomerId(e.target.value)}><option value="">Select customer</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select></Field>}
+      {!fixed && <Field label="Customer"><CustomerPicker value={customerId} onChange={(id) => setCustomerId(id)} placeholder="Search customers" /></Field>}
       {customerId && (data.isLoading ? <LoadingBlock rows={3} /> : !data.data?.time.length && !data.data?.expenses.length ? <EmptyState title="Nothing unbilled for this customer" /> : (
         <div className="mt-4 space-y-4">
           {!!data.data?.time.length && <div><p className="mb-2 text-sm font-semibold">Time entries</p><ul className="divide-y divide-line rounded-lg border border-line">{data.data.time.map((t) => (

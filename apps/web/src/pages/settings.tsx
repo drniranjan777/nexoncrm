@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { CheckCircle2, Copy, Plus, Upload, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCustomerOptions, useFinanceMeta, useList } from '@/lib/hooks';
+import { useAction, useFinanceMeta, useList } from '@/lib/hooks';
 import type { AuditLog } from '@/lib/types';
 import { AuthorizationSettings } from './financeSettings';
 import { TaxRatesManager } from './taxRates';
@@ -100,7 +101,6 @@ export function UsersSettings() {
   const [invite, setInvite] = useState({ email: '', roleId: '', customerId: '' });
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [roleEdit, setRoleEdit] = useState<Partial<Role> | null>(null);
-  const customers = useCustomerOptions(inviteOpen);
   const selectedRole = roles.data?.roles.find((r) => r.id === invite.roleId);
   const sendInvite = useAction(() => api.post<{ inviteLink?: string }>('/invitations', { email: invite.email, roleId: invite.roleId, customerId: invite.customerId || null }), {
     success: 'Invitation created', invalidate: [['members']],
@@ -170,7 +170,7 @@ export function UsersSettings() {
           <div className="space-y-4">
             <Field label="Email"><Input type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></Field>
             <Field label="Role"><Select value={invite.roleId} onChange={(e) => setInvite({ ...invite, roleId: e.target.value })}><option value="">Select role</option>{roles.data!.roles.filter((r) => r.key !== 'owner' || can('subscription.manage')).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
-            {selectedRole?.key === 'customer' && <Field label="Customer account" hint="The portal user can only see this customer's records"><Select value={invite.customerId} onChange={(e) => setInvite({ ...invite, customerId: e.target.value })}><option value="">Select customer</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select></Field>}
+            {selectedRole?.key === 'customer' && <Field label="Customer account" hint="The portal user can only see this customer's records"><CustomerPicker value={invite.customerId} onChange={(id) => setInvite({ ...invite, customerId: id })} placeholder="Search customers" /></Field>}
             {selectedRole && <p className="text-xs text-muted">{selectedRole.description}</p>}
           </div>
         )}

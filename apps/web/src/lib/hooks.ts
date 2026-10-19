@@ -62,7 +62,7 @@ export function useAction<TVars = void, TRes = unknown>(fn: (v: TVars) => Promis
 export interface MemberOption { id: string; name: string; email: string; role: string; roleKey: string }
 export const useMembers = () => useQuery({ queryKey: ['members-options'], queryFn: () => api.get<MemberOption[]>('/members/options'), staleTime: 5 * 60_000 });
 
-export interface CustomerOption { id: string; name: string; company: string | null; email: string | null; stateCode: string | null; gstin: string | null }
+export interface CustomerOption { id: string; code?: string; name: string; company: string | null; email: string | null; stateCode: string | null; gstin: string | null }
 export const useCustomerOptions = (enabled = true) => useQuery({ queryKey: ['customers-options'], queryFn: () => api.get<CustomerOption[]>('/customers/options'), staleTime: 60_000, enabled });
 
 export interface ProjectOption { id: string; code: string; name: string; customerId: string | null }

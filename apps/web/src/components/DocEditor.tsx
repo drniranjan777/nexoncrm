@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CustomerPicker } from './CustomerPicker';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -6,7 +7,7 @@ import { ArrowRightLeft, GripVertical, Info, ListPlus, Pencil, Plus, Repeat, Sea
 import { createPortal } from 'react-dom';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useCustomerOptions, useFinanceMeta, useMembers, useProjectOptions, useTaxOptions } from '@/lib/hooks';
+import { useFinanceMeta, useMembers, useProjectOptions, useTaxOptions } from '@/lib/hooks';
 import { previewTotals } from '@/lib/gst';
 import type { BillTo, Customer, LineItem, Product, TaxComponents, TaxOption } from '@/lib/types';
 import { cn, currencyOf, inr, money, num, toDateInput } from '@/lib/utils';
@@ -257,7 +258,6 @@ export function DocEditor({ kind }: { kind: DocKind }) {
   const { me, can } = useAuth();
   const meta = useFinanceMeta();
   const members = useMembers();
-  const customers = useCustomerOptions();
   const projects = useProjectOptions();
   const products = useQuery({ queryKey: ['/products', 'active-all'], queryFn: () => api.get<{ items: Product[] }>('/products', { active: 1, pageSize: 200, sort: 'name', dir: 'asc' }) });
   const leadId = params.get('leadId');
@@ -464,10 +464,7 @@ export function DocEditor({ kind }: { kind: DocKind }) {
             {kind === 'quotation' && h.leadId && !h.customerId ? (
               <Input disabled value={lead.data ? `${lead.data.name}${lead.data.company ? ` (${lead.data.company})` : ''} · lead` : 'Lead'} />
             ) : (
-              <Select value={h.customerId} onChange={(e) => set('customerId', e.target.value)} aria-label="Customer">
-                <option value="">Select or add a customer</option>
-                {customers.data?.map((x) => <option key={x.id} value={x.id}>{x.company ?? x.name}{x.gstin ? ` · ${x.gstin}` : ''}</option>)}
-              </Select>
+              <CustomerPicker value={h.customerId} onChange={(id) => set('customerId', id)} placeholder="Search customers by name, GSTIN or code" />
             )}
             {!h.customerId && can('customers.update') && <Link to="/customers?new=1" className="mt-1 inline-block text-xs text-brand-700 hover:underline">+ New customer</Link>}
           </div>

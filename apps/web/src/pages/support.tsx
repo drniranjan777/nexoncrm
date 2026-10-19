@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, LifeBuoy, Lock, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCategories, useCustomerOptions, useList, useMembers, useProjectOptions, memberName } from '@/lib/hooks';
+import { useAction, useCategories, useList, useMembers, useProjectOptions, memberName } from '@/lib/hooks';
 import type { Ticket } from '@/lib/types';
 import { cn, fmtDate, fmtDateTime, timeAgo, titleCase } from '@/lib/utils';
 import {
@@ -19,7 +20,6 @@ const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 function NewTicketDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const navigate = useNavigate();
   const { can } = useAuth();
-  const customers = useCustomerOptions(open && can('customers.read'));
   const projects = useProjectOptions(open);
   const categories = useCategories();
   const [f, setF] = useState<Record<string, string | null>>({ priority: 'MEDIUM' });
@@ -33,7 +33,7 @@ function NewTicketDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Subject" required className="sm:col-span-2"><Input value={f.subject ?? ''} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
         <Field label="Description" required className="sm:col-span-2"><Textarea rows={5} value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-        {can('customers.read') && <Field label="Customer"><Select value={f.customerId ?? ''} onChange={(e) => setF({ ...f, customerId: e.target.value })}><option value="">—</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select></Field>}
+        {can('customers.read') && <Field label="Customer"><CustomerPicker value={f.customerId ?? ''} onChange={(id) => setF({ ...f, customerId: id })} placeholder="Search customers" clearable /></Field>}
         <Field label="Project"><Select value={f.projectId ?? ''} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">—</option>{projects.data?.filter((p) => !f.customerId || p.customerId === f.customerId).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</Select></Field>
         <Field label="Category"><Select value={f.categoryId ?? ''} onChange={(e) => setF({ ...f, categoryId: e.target.value })}><option value="">—</option>{categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
         <Field label="Priority"><Select value={f.priority ?? 'MEDIUM'} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map((p) => <option key={p} value={p}>{titleCase(p)}</option>)}</Select></Field>

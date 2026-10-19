@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Pause, Pencil, Play, Plus, ReceiptIndianRupee, Repeat, Settings2, Trash2, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCustomerOptions, useFinanceMeta, useList, useProjectOptions, termsLabel } from '@/lib/hooks';
+import { useAction, useFinanceMeta, useList, useProjectOptions, termsLabel } from '@/lib/hooks';
 import type { Expense, RecurringProfile } from '@/lib/types';
 import { fmtDate, inr, money, num, titleCase, toDateInput } from '@/lib/utils';
 import { Button, Card, CardHeader, ConfirmDialog, DescList, Dialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Pagination, SearchInput, Select, StatusBadge, Switch, Table, TBody, TD, TH, THead, Toolbar, TR, Textarea } from '@/components/ui';
@@ -119,7 +120,6 @@ const blankExpense = (): ExpenseForm => ({ date: toDateInput(new Date()), catego
 export function ExpensesPage() {
   const { can } = useAuth();
   const meta = useFinanceMeta();
-  const customers = useCustomerOptions();
   const projects = useProjectOptions();
   const cats = useQuery({ queryKey: ['expense-categories'], queryFn: () => api.get<{ id: string; name: string }[]>('/expense-categories') });
   const list = useList<Expense>('/expenses', { status: '', categoryId: '', from: '', to: '' }, { sort: 'date' });
@@ -193,7 +193,7 @@ export function ExpensesPage() {
             <Field label="Paid through"><Select value={edit.paidThrough} onChange={(e) => setEdit({ ...edit, paidThrough: e.target.value })}>{['CASH', 'BANK', 'CARD', 'UPI', 'OTHER'].map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}</Select></Field>
             <Field label="Vendor"><Input value={edit.vendor} onChange={(e) => setEdit({ ...edit, vendor: e.target.value })} /></Field>
             <Field label="Reference#"><Input value={edit.reference} onChange={(e) => setEdit({ ...edit, reference: e.target.value })} /></Field>
-            <Field label="Customer"><Select value={edit.customerId} onChange={(e) => setEdit({ ...edit, customerId: e.target.value })}><option value="">—</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select></Field>
+            <Field label="Customer"><CustomerPicker value={edit.customerId} onChange={(id) => setEdit({ ...edit, customerId: id })} placeholder="Search customers" clearable /></Field>
             <Field label="Project"><Select value={edit.projectId} onChange={(e) => setEdit({ ...edit, projectId: e.target.value })}><option value="">—</option>{projects.data?.filter((p) => !edit.customerId || p.customerId === edit.customerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
             <div className="flex items-end gap-4">
               <label className="flex items-center gap-2 pb-2 text-sm"><Switch checked={edit.billable} onCheckedChange={(v) => setEdit({ ...edit, billable: v })} disabled={!edit.customerId} /> Billable</label>

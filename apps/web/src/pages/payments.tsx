@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Mail, Pencil, Plus, RotateCcw, Trash2, Wallet } from 'lucide-react';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCustomerOptions, useFinanceMeta, useList } from '@/lib/hooks';
+import { useAction, useFinanceMeta, useList } from '@/lib/hooks';
 import type { Payment } from '@/lib/types';
 import { cn, fmtDate, money, num, titleCase, toDateInput } from '@/lib/utils';
 import { Button, Card, CardHeader, ConfirmDialog, DescList, Dialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Pagination, SearchInput, Select, Table, TBody, TD, TH, THead, Toolbar, TR, Textarea, Badge } from '@/components/ui';
@@ -56,7 +57,6 @@ export function PaymentsPage() {
 export function PaymentForm() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const customers = useCustomerOptions();
   const [customerId, setCustomerId] = useState(params.get('customerId') ?? '');
   const preselect = params.get('invoiceId');
   const nextNo = useQuery({ queryKey: ['payments', 'next-number'], queryFn: () => api.get<{ number: string }>('/payments/next-number') });
@@ -131,7 +131,7 @@ export function PaymentForm() {
       <Card className="mb-6 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={<span className="text-red-600">Customer Name*</span>} className="sm:col-span-2">
-            <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)}><option value="">Select customer</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select>
+            <CustomerPicker value={customerId} onChange={(id) => setCustomerId(id)} placeholder="Search customers" />
           </Field>
           <Field label="Currency" hint={invoiceCurrencies.length > 1 ? 'This customer has unpaid invoices in more than one currency. Record one payment per currency.' : undefined}>
             <div className="flex flex-wrap items-center gap-2">

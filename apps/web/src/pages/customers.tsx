@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, CheckCircle2, Circle, Download, Mail, Pencil, Phone, Plus, Star, Trash2, Upload } from 'lucide-react';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCustomerOptions, useFinanceMeta, useList, useMembers, memberName, termsLabel } from '@/lib/hooks';
+import { useAction, useFinanceMeta, useList, useMembers, memberName, termsLabel } from '@/lib/hooks';
 import type { Activity, Contact, Customer } from '@/lib/types';
 import { cn, fmtDate, inr, money, titleCase, toDateInput } from '@/lib/utils';
 import {
@@ -540,7 +541,6 @@ export function OnboardingPage() {
   const [status, setStatus] = useState('');
   const [starting, setStarting] = useState(false);
   const [pick, setPick] = useState('');
-  const customers = useCustomerOptions(starting);
   const q = useQuery({ queryKey: ['/onboarding', status], queryFn: () => api.get<{ id: string; code: string; name: string; company: string | null; onboardingStatus: string; total: number; done: number; createdAt: string }[]>('/onboarding', { status }) });
   const start = useAction(() => api.post(`/customers/${pick}/onboarding/start`), { success: 'Onboarding started', invalidate: [['/onboarding']], onSuccess: () => { setStarting(false); navigate(`/customers/${pick}`); } });
   return (
@@ -563,7 +563,7 @@ export function OnboardingPage() {
       </Card>
       <Dialog open={starting} onOpenChange={setStarting} title="Start onboarding"
         footer={<><Button variant="secondary" onClick={() => setStarting(false)}>Cancel</Button><Button disabled={!pick} loading={start.isPending} onClick={() => start.mutate()}>Start</Button></>}>
-        <Field label="Customer"><Select value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Select a customer</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select></Field>
+        <Field label="Customer"><CustomerPicker value={pick} onChange={(id) => setPick(id)} placeholder="Search customers" /></Field>
       </Dialog>
     </>
   );

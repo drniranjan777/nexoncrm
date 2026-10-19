@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { CustomerPicker } from '@/components/CustomerPicker';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Copy, FolderKanban, Link2, Plus, Trash2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAction, useCustomerOptions, useList, useMembers, memberName } from '@/lib/hooks';
+import { useAction, useList, useMembers, memberName } from '@/lib/hooks';
 import type { Milestone, Project, Task } from '@/lib/types';
 import { fmtDate, inr, titleCase, toDateInput } from '@/lib/utils';
 import {
@@ -19,7 +20,6 @@ import { SERVICES } from './crm';
 const PROJECT_STATUSES = ['PLANNING', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'CANCELLED'];
 
 function ProjectFormDialog({ open, onOpenChange, project, onSaved }: { open: boolean; onOpenChange: (v: boolean) => void; project?: Project; onSaved?: (p: Project) => void }) {
-  const customers = useCustomerOptions(open);
   const [f, setF] = useState<Partial<Project>>({});
   useEffect(() => { if (open) setF(project ? { ...project, startDate: toDateInput(project.startDate), dueDate: toDateInput(project.dueDate) } : { status: 'PLANNING' }); }, [open, project]);
   const save = useAction(() => {
@@ -31,7 +31,7 @@ function ProjectFormDialog({ open, onOpenChange, project, onSaved }: { open: boo
       footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={() => save.mutate()} loading={save.isPending} disabled={!f.name}>Save</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Project name" required className="sm:col-span-2"><Input value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Customer"><Select value={f.customerId ?? ''} onChange={(e) => setF({ ...f, customerId: e.target.value })}><option value="">Internal / none</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.company ?? c.name}</option>)}</Select></Field>
+        <Field label="Customer"><CustomerPicker value={f.customerId ?? ''} onChange={(id) => setF({ ...f, customerId: id })} placeholder="Search customers" clearable /></Field>
         <Field label="Service category"><Select value={f.serviceCategory ?? ''} onChange={(e) => setF({ ...f, serviceCategory: e.target.value })}><option value="">—</option>{SERVICES.map((s) => <option key={s}>{s}</option>)}</Select></Field>
         <Field label="Start date"><Input type="date" value={(f.startDate as string) ?? ''} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
         <Field label="Due date"><Input type="date" value={(f.dueDate as string) ?? ''} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></Field>

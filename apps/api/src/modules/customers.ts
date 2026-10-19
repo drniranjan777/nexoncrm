@@ -113,9 +113,12 @@ customersRouter.get('/customers', requirePerm('customers.read'), async (req, res
 });
 
 customersRouter.get('/customers/options', requirePerm('customers.read', 'quotations.read', 'proforma.read', 'invoices.read', 'projects.read', 'tickets.read', 'feedback.read'), async (req, res) => {
+  // Pickers search the whole list as the user types (?q=), so the 50-row cap never hides a customer;
+  // ?id= returns just that customer, to label a picker's current selection.
+  const id = qstr(req.query.id);
   const items = await prisma.customer.findMany({
-    where: { tenantId: tid(req), ...searchAny(qstr(req.query.q), ['name', 'company', 'email']) },
-    select: { id: true, name: true, company: true, email: true, stateCode: true, gstin: true },
+    where: { tenantId: tid(req), ...(id ? { id } : searchAny(qstr(req.query.q)?.trim(), ['name', 'company', 'email', 'gstin', 'code', 'phone', 'mobile'])) },
+    select: { id: true, code: true, name: true, company: true, email: true, stateCode: true, gstin: true },
     orderBy: { name: 'asc' }, take: 50,
   });
   res.json(items);
