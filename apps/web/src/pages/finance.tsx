@@ -16,7 +16,10 @@ import {
 import { ExportButton, FileManager } from '@/components/shared';
 import { DocEditor } from '@/components/DocEditor';
 
+/** Opens the PDF in a new tab (view / print; saving from there keeps the document's file name). */
 export const pdf = (path: string, name: string) => api.download(path, name, undefined, true).catch((e) => toast.error(errorMessage(e)));
+/** Saves the PDF straight to the downloads folder as <name>. */
+export const savePdf = (path: string, name: string) => api.download(path, name).catch((e) => toast.error(errorMessage(e)));
 
 export function MoreMenu({ items, compact }: { items: { label: string; icon?: typeof Copy; onSelect: () => void; danger?: boolean; hidden?: boolean }[]; compact?: boolean }) {
   const visible = items.filter((i) => !i.hidden);
@@ -140,7 +143,7 @@ export function QuotationsList() {
                   <TD className="py-1 text-right">
                     <MoreMenu compact items={[
                       { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/quotations/${q.id}/edit`), hidden: !can('quotations.create') || q.status === 'CONVERTED' },
-                      { label: 'Download PDF', icon: Download, onSelect: () => pdf(`/quotations/${q.id}/pdf`, `${q.number}.pdf`) },
+                      { label: 'Download PDF', icon: Download, onSelect: () => savePdf(`/quotations/${q.id}/pdf`, `${q.number}.pdf`) },
                       { label: 'Delete', icon: Trash2, onSelect: () => setDel(q), danger: true, hidden: !can('quotations.create') || q.status === 'CONVERTED' },
                     ]} />
                   </TD>
@@ -267,7 +270,7 @@ export function InvoicesList() {
                     <TD className="py-1 text-right">
                       <MoreMenu compact items={[
                         { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/invoices/${i.id}/edit`), hidden: !invoiceEditable(i) || !can('invoices.create') },
-                        { label: 'Download PDF', icon: Download, onSelect: () => pdf(`/invoices/${i.id}/pdf`, `${i.number}.pdf`) },
+                        { label: 'Download PDF', icon: Download, onSelect: () => savePdf(`/invoices/${i.id}/pdf`, `${i.number ?? 'draft-invoice'}.pdf`) },
                         { label: 'Record Payment', icon: Wallet, onSelect: () => navigate(`/payments/new?customerId=${i.customerId}&invoiceId=${i.id}`), hidden: !can('payments.record') || !['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(i.status) },
                         { label: 'Delete', icon: Trash2, onSelect: () => setDel(i), danger: true, hidden: !(i.status === 'DRAFT' ? can('invoices.create', 'invoices.cancel') : can('invoices.cancel') && num(i.amountPaid) === 0 && num(i.creditedTotal) === 0) },
                       ]} />
@@ -326,7 +329,7 @@ export function InvoiceDetail() {
         actions={<>
           {invoiceEditable(d) && can('invoices.create') && <Button variant="secondary" onClick={() => navigate(`/invoices/${d.id}/edit`)}><Pencil /> Edit</Button>}
           {can('invoices.issue') && d.status !== 'CANCELLED' && <Button variant="secondary" onClick={() => navigate(`/email/invoice/${d.id}`)}><Mail /> Send</Button>}
-          <Button variant="secondary" onClick={() => pdf(`/invoices/${d.id}/pdf`, `${d.number}.pdf`)}><Printer /> PDF / Print</Button>
+          <Button variant="secondary" onClick={() => pdf(`/invoices/${d.id}/pdf`, `${d.number ?? 'draft-invoice'}.pdf`)}><Printer /> PDF / Print</Button>
           {open && can('payments.record') && <Button onClick={() => navigate(`/payments/new?customerId=${c.id}&invoiceId=${d.id}`)}><Wallet /> Record Payment</Button>}
           {d.status === 'DRAFT' && can('invoices.issue') && <Button onClick={() => issue.mutate()} loading={issue.isPending}><Send /> Mark as Sent</Button>}
           <MoreMenu items={[
@@ -432,7 +435,7 @@ export function CreditNotesPage() {
                   <TD className="text-right tabular-nums">{money(n.total, n.currency)}</TD>
                   <TD className="whitespace-nowrap text-right">
                     <MoreMenu compact items={[
-                      { label: 'Download PDF', icon: Download, onSelect: () => pdf(`/credit-notes/${n.id}/pdf`, `${n.number}.pdf`) },
+                      { label: 'Download PDF', icon: Download, onSelect: () => savePdf(`/credit-notes/${n.id}/pdf`, `${n.number}.pdf`) },
                       { label: 'Cancel', icon: Ban, onSelect: () => setConfirmAct({ kind: 'cancel', note: n }), hidden: !can('creditnotes.create') || n.status !== 'ISSUED' },
                       { label: 'Delete', icon: Trash2, danger: true, onSelect: () => setConfirmAct({ kind: 'delete', note: n }), hidden: !can('creditnotes.create') },
                     ]} />

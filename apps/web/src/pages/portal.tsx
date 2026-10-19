@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, money, num, titleCase } from '@/lib/utils';
 import { Button, Card, CardHeader, Dialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Progress, Select, Stat, Stars, StatusBadge, Table, TBody, TD, TH, THead, TR, Textarea } from '@/components/ui';
 
-const pdf = (path: string, name: string) => api.download(path, name, undefined, true).catch((e) => toast.error(errorMessage(e)));
+const pdf = (path: string, name: string) => api.download(path, name).catch((e) => toast.error(errorMessage(e)));
 
 interface Overview {
   customer: { id: string; name: string; company: string | null; onboardingStatus: string; onboarding: { id: string; title: string; doneAt: string | null }[] };

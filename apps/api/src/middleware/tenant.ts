@@ -11,7 +11,10 @@ export const TENANT_HEADER = 'x-tenant-id';
  */
 export async function requireTenant(req: Request, _res: Response, next: NextFunction) {
   if (!req.user) return next(unauthorized());
-  const requested = req.header(TENANT_HEADER);
+  // Read-only requests may name the workspace in ?tenant= instead, so a PDF can open as a plain link in a new tab
+  // (the browser then saves it under the server's file name, e.g. INV-0001.pdf). Membership is still checked below.
+  const fromQuery = req.method === 'GET' && typeof req.query.tenant === 'string' ? req.query.tenant : undefined;
+  const requested = req.header(TENANT_HEADER) ?? fromQuery;
   if (!requested) return next(badRequest('Select a workspace (X-Tenant-Id header missing)'));
 
   const membership = await prisma.membership.findUnique({

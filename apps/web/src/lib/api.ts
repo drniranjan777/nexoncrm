@@ -80,17 +80,19 @@ export const api = {
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
   /** Downloads a file (PDF/CSV) from an authenticated endpoint. */
   async download(path: string, filename: string, query?: Query, inline = false) {
-    const res = await request<Response>('GET', path, undefined, { query, raw: true });
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
     if (inline) {
-      window.open(url, '_blank', 'noopener');
-    } else {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
+      // Open the server's URL rather than a blob: a blob URL has a random name, so saving from the browser's PDF
+      // viewer gave "530f42f2-….pdf" instead of the server's file name (INV-0001.pdf). The tab sends the session
+      // cookie; the workspace goes in ?tenant= because a plain link cannot carry the X-Tenant-Id header.
+      window.open(`/api/v1${path}${qs({ ...query, tenant: tenantId })}`, '_blank', 'noopener');
+      return;
     }
+    const res = await request<Response>('GET', path, undefined, { query, raw: true });
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 };
