@@ -321,7 +321,7 @@ function ThemeSwitch() {
 }
 
 function UserMenu({ platform }: { platform?: boolean }) {
-  const { me, membership, switchTenant, logout } = useAuth();
+  const { me, membership, switchTenant, logout, isEmployeeOnly } = useAuth();
   const navigate = useNavigate();
   if (!me) return null;
   return (
@@ -340,7 +340,7 @@ function UserMenu({ platform }: { platform?: boolean }) {
             <p className="truncate text-sm font-medium">{me.name}</p>
             <p className="truncate text-xs text-muted">{me.email}</p>
           </div>
-          {me.memberships.length > 0 && (
+          {me.memberships.length > (isEmployeeOnly ? 1 : 0) && (
             <>
               <DropdownMenu.Separator className="my-1 h-px bg-line" />
               <DropdownMenu.Label className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Workspaces</DropdownMenu.Label>
@@ -360,9 +360,9 @@ function UserMenu({ platform }: { platform?: boolean }) {
               <ShieldCheck className="size-4 text-slate-500" /> {platform ? 'Back to workspace' : 'Platform admin'}
             </DropdownMenu.Item>
           )}
-          <DropdownMenu.Item onSelect={() => navigate('/organizations')} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-slate-50">
+          {!isEmployeeOnly && <DropdownMenu.Item onSelect={() => navigate('/organizations')} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-slate-50">
             <Building className="size-4 text-slate-500" /> Manage organizations
-          </DropdownMenu.Item>
+          </DropdownMenu.Item>}
           <DropdownMenu.Item onSelect={() => navigate('/account')} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-slate-50">
             <User className="size-4 text-slate-500" /> Account & security
           </DropdownMenu.Item>

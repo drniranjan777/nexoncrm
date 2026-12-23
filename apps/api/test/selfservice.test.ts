@@ -114,6 +114,7 @@ describe.skipIf(!run)('employee self-service', () => {
       expect([403, 404], url).toContain((await as(me).get(url)).status);
     }
     expect((await as(me).post(`/hr/leave/requests`, {})).status).toBe(403);
+    expect((await as(me).post('/auth/organizations', { name: 'My Own Company' })).status).toBe(403);
     expect((await as(me).get('/search?q=Ravi')).body).toEqual([]);
 
     // Each view and download is in the audit log, without amounts.

@@ -169,6 +169,12 @@ function PortalOnly({ children }: { children: ReactNode }) {
   return isPortal ? <>{children}</> : <Navigate to="/" replace />;
 }
 
+/** Pages every signed-in person has, except those with only an employee login. */
+function NotEmployee({ children }: { children: ReactNode }) {
+  const { isEmployeeOnly } = useAuth();
+  return isEmployeeOnly ? <Navigate to="/my-hr" replace /> : <>{children}</>;
+}
+
 function StaffOnly({ children }: { children: ReactNode }) {
   const { isPortal, isEmployeeOnly } = useAuth();
   return isPortal ? <Navigate to="/portal" replace /> : isEmployeeOnly ? <Navigate to="/my-hr" replace /> : <>{children}</>;
@@ -223,9 +229,9 @@ export default function App() {
 
         <Route element={<RequireAuth><TenantGate /></RequireAuth>}>
           <Route path="/account" element={<Account />} />
-          <Route path="/organizations" element={<OrganizationsPage />} />
-          <Route path="/kb" element={<KnowledgeBase />} />
-          <Route path="/kb/:id" element={<ArticlePage />} />
+          <Route path="/organizations" element={<NotEmployee><OrganizationsPage /></NotEmployee>} />
+          <Route path="/kb" element={<NotEmployee><KnowledgeBase /></NotEmployee>} />
+          <Route path="/kb/:id" element={<NotEmployee><ArticlePage /></NotEmployee>} />
 
           <Route path="/portal" element={<PortalOnly><PortalHome /></PortalOnly>} />
           <Route path="/portal/invoices" element={<PortalOnly><PortalInvoices /></PortalOnly>} />

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/db.js';
 import { randomToken, sha256 } from '../lib/crypto.js';
 import { config } from '../lib/config.js';
-import { badRequest, conflict, notFound, unauthorized } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { enqueueEmail } from '../lib/queue.js';
 import { provisionTenant } from '../lib/tenants.js';
@@ -129,6 +129,9 @@ authRouter.post('/organizations', requireAuth, async (req, res) => {
   }), req.body);
   const signup = await prisma.platformSetting.findUnique({ where: { key: 'signupEnabled' } });
   if (signup?.value === false && !req.user!.isSuperAdmin) throw badRequest('Creating organizations is currently disabled');
+  // Someone who only has an employee login does not set up companies.
+  const roles = await prisma.membership.findMany({ where: { userId: req.user!.id, status: 'ACTIVE' }, select: { role: { select: { key: true } } } });
+  if (roles.length && roles.every((m) => m.role.key === 'employee') && !req.user!.isSuperAdmin) throw forbidden();
   const owned = await prisma.membership.count({ where: { userId: req.user!.id, role: { key: 'owner' } } });
   if (owned >= 10) throw badRequest('You can own at most 10 organizations');
   const tenant = await prisma.$transaction(async (tx) => {
