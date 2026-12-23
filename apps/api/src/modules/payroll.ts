@@ -72,8 +72,8 @@ export const thisMonth = () => monthOf(new Date(Date.now() + 5.5 * 3_600_000)); 
 payrollRouter.get('/payroll/rules', requirePerm('payroll.read', 'payroll.approve'), async (req, res) => {
   const [saved, locked] = await Promise.all([savedRules(tid(req)), lastLocked(tid(req))]);
   const month = thisMonth();
-  // Changes may start in the first month that is not locked yet.
-  const next = locked && locked.month >= month ? addMonths(locked.month, 1) : month;
+  // Changes may start in any month after the last locked one, past months included.
+  const next = locked ? addMonths(locked.month, 1) : FIRST_MONTH;
   res.json({ month, current: rulesFor(month, saved), saved, builtIn: BUILT_IN_RULES, states: INDIAN_STATES, earliestChange: next });
 });
 
@@ -82,12 +82,21 @@ payrollRouter.put('/payroll/rules', requirePerm('payroll.approve'), async (req, 
   if (body.effectiveFrom < FIRST_MONTH) throw badRequest(`Payroll starts from ${monthLabel(FIRST_MONTH)}`);
   const locked = await lastLocked(tid(req));
   if (locked && body.effectiveFrom <= locked.month) throw conflict(`Payroll for ${monthLabel(locked.month)} is locked. Start the change from ${monthLabel(addMonths(locked.month, 1))} or later.`);
-  const rules = body.rules as unknown as Prisma.InputJsonObject;
-  await prisma.payrollRuleSet.upsert({
-    where: { tenantId_effectiveFrom: { tenantId: tid(req), effectiveFrom: body.effectiveFrom } },
-    create: { tenantId: tid(req), effectiveFrom: body.effectiveFrom, rules, createdById: req.user!.id },
-    update: { rules },
-  });
+  const put = (effectiveFrom: string, set: typeof body.rules) => {
+    const rules = set as unknown as Prisma.InputJsonObject;
+    return prisma.payrollRuleSet.upsert({
+      where: { tenantId_effectiveFrom: { tenantId: tid(req), effectiveFrom } },
+      create: { tenantId: tid(req), effectiveFrom, rules, createdById: req.user!.id }, update: { rules },
+    });
+  };
+  // The form shows today's PF ceiling. For a start before the legal ceiling changed, the earlier months keep the
+  // ceiling of their time and the entered rates continue from the change. A ceiling typed by HR is left alone.
+  const change = BUILT_IN_RULES.find((b) => b.effectiveFrom > body.effectiveFrom && b.rules.pf.ceiling === body.rules.pf.ceiling);
+  const legal = rulesFor(body.effectiveFrom, []).pf.ceiling;
+  if (change && legal !== body.rules.pf.ceiling) {
+    const later = await prisma.payrollRuleSet.findFirst({ where: { tenantId: tid(req), effectiveFrom: { gt: body.effectiveFrom, lte: change.effectiveFrom } }, select: { id: true } });
+    await prisma.$transaction([put(body.effectiveFrom, { ...body.rules, pf: { ...body.rules.pf, ceiling: legal } }), ...(later ? [] : [put(change.effectiveFrom, body.rules)])]);
+  } else await put(body.effectiveFrom, body.rules);
   await audit(req, { action: 'payroll.rules', meta: { effectiveFrom: body.effectiveFrom } });
   res.json({ ok: true });
 });

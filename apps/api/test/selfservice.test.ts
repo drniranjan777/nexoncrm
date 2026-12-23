@@ -13,7 +13,7 @@ let prisma: typeof import('../src/lib/db.js')['prisma'];
 
 type Agent = { cookie: string; tenantId: string };
 let seq = 0;
-const mail = (p: string) => `${p}-${Date.now()}-${++seq}@test.local`;
+const mail = (p: string) => `${p}-${Date.now()}-${process.pid}-${++seq}@test.local`;
 const as = (ag: Agent, tenantId = ag.tenantId) => {
   const send = (m: 'get' | 'post' | 'patch' | 'put' | 'delete') => (url: string, body?: object) => {
     const r = request(app)[m](`/api/v1${url}`).set(H).set('Cookie', ag.cookie).set('x-tenant-id', tenantId);

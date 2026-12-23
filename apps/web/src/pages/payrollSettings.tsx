@@ -19,7 +19,7 @@ interface Rules {
   pt: { enabled: boolean; states: Record<string, { male: PtSlab[]; female: PtSlab[] }> };
   tds: { enabled: boolean; standardDeduction: number; rebateLimit: number; cessPct: number; slabs: TaxSlab[]; old: { standardDeduction: number; rebateLimit: number; slabs: TaxSlab[]; exempt60: number; exempt80: number; max80C: number; max80D: number; maxNps: number; maxHomeLoan: number } };
 }
-interface RulesData { month: string; current: Rules; saved: { effectiveFrom: string; rules: Rules }[]; states: Record<string, string>; earliestChange: string }
+interface RulesData { month: string; current: Rules; saved: { effectiveFrom: string; rules: Rules }[]; builtIn: { effectiveFrom: string; rules: Rules }[]; states: Record<string, string>; earliestChange: string }
 
 export function PayrollSettingsPage() {
   const { can } = useAuth();
@@ -75,12 +75,17 @@ function RulesForm() {
     // A change already saved for a later month is the starting point for the next edit.
     const pending = q.data.saved[0];
     setR(structuredClone(pending && pending.effectiveFrom > q.data.month ? pending.rules : q.data.current));
-    setFrom(pending && pending.effectiveFrom > q.data.earliestChange ? pending.effectiveFrom : q.data.earliestChange);
+    // Past months are allowed until they are approved, but the current month is the usual choice.
+    const usual = q.data.earliestChange > q.data.month ? q.data.earliestChange : q.data.month;
+    setFrom(pending && pending.effectiveFrom > usual ? pending.effectiveFrom : usual);
   }, [q.data]);
   const save = useAction(() => api.put('/payroll/rules', { effectiveFrom: from, rules: r }), { success: 'Settings saved. Recalculate any draft month to use them.', invalidate: [['payroll-rules'], ['salary-preview']] });
   if (q.isLoading || (q.data && !r)) return <Card><LoadingBlock rows={8} /></Card>;
   if (q.error || !q.data || !r) return <Card><ErrorState error={q.error} onRetry={q.refetch} /></Card>;
   const d = q.data;
+  const later = d.saved.map((s) => s.effectiveFrom).filter((m) => m > from).sort()[0];
+  const change = d.builtIn.find((b) => from && b.effectiveFrom > from && b.rules.pf.ceiling === r?.pf.ceiling);
+  const oldCeiling = change && d.builtIn.filter((b) => b.effectiveFrom <= from).at(-1)?.rules.pf.ceiling;
 
   type Group = 'split' | 'pf' | 'esi' | 'tds';
   const put = <G extends Group>(g: G, patch: Partial<Rules[G]>) => setR({ ...r, [g]: { ...r[g], ...patch } });
@@ -164,8 +169,8 @@ function RulesForm() {
         </div>
       ))}
       <Card className="flex flex-wrap items-end justify-between gap-4 p-5">
-        <Field label="Use these settings from" htmlFor="rfrom" hint="Earlier months keep their old rates"><Input id="rfrom" type="month" className="w-48" min={d.earliestChange} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-        <p className="max-w-md flex-1 text-xs text-muted">{d.saved.length ? `Changes saved so far: from ${d.saved.map((s) => monthName(s.effectiveFrom)).join(', ')}.` : 'Built-in rates are in use, checked on 23 December 2026.'} Have your accountant confirm the rates.</p>
+        <Field label="Use these settings from" htmlFor="rfrom" hint={later ? `Until ${monthName(later)}, which has its own saved settings` : 'Earlier months keep their old rates'}><Input id="rfrom" type="month" className="w-48" min={d.earliestChange} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <p className="max-w-md flex-1 text-xs text-muted">{d.saved.length ? `Changes saved so far: from ${d.saved.map((s) => monthName(s.effectiveFrom)).join(', ')}.` : 'Built-in rates are in use, checked on 23 December 2026.'} Have your accountant confirm the rates.{change && oldCeiling && oldCeiling !== r.pf.ceiling && ` Months before ${monthName(change.effectiveFrom)} keep the PF wage ceiling of their time, ₹${oldCeiling.toLocaleString('en-IN')}.`}</p>
         <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!from}>Save settings</Button>
       </Card>
     </>

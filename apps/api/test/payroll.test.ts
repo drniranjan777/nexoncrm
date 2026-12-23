@@ -14,7 +14,7 @@ let prisma: typeof import('../src/lib/db.js')['prisma'];
 
 type Agent = { cookie: string; tenantId: string };
 let seq = 0;
-const mail = (p: string) => `${p}-${Date.now()}-${++seq}@test.local`;
+const mail = (p: string) => `${p}-${Date.now()}-${process.pid}-${++seq}@test.local`;
 const as = (ag: Agent, tenantId = ag.tenantId) => {
   const send = (m: 'get' | 'post' | 'patch' | 'put' | 'delete') => (url: string, body?: object) => {
     const r = request(app)[m](`/api/v1${url}`).set(H).set('Cookie', ag.cookie).set('x-tenant-id', tenantId);
@@ -216,6 +216,29 @@ describe.skipIf(!run)('payroll', () => {
     expect((await as(t).put('/payroll/rules', { effectiveFrom: M1, rules: { ...current, tds: { ...current.tds, slabs: [{ upTo: 5, pct: 1 }, { upTo: 4, pct: 1 }] } } })).status).toBe(400);
     expect((await as(t).post(`/payroll/runs/${id}/recalculate`)).body.changed).toEqual(['One Person']);
     expect((await as(t).get(`/payroll/runs/${id}`)).body.payslips[0].calc.deductions.pf).toBe(0);
+  });
+
+  it('applies settings to past months, and keeps the PF ceiling each month had', async () => {
+    const t = await register('Payroll Past');
+    const pos = (await as(t).get('/hr/positions')).body.positions[0].id;
+    for (const [name, gender] of [['Asha', 'FEMALE'], ['Ravi', 'MALE']]) {
+      const e = (await as(t).post('/employees', { name, gender, mobile: '9876543210', joiningDate: '2026-09-01', positionId: pos, workStateCode: '36' })).body;
+      await as(t).post(`/employees/${e.id}/salary`, { effectiveFrom: '2026-09', gross: 60_000 });
+    }
+    const months = ['2026-09', M1, M2];
+    const ids: string[] = [];
+    for (const month of months) ids.push((await as(t).post('/payroll/runs', { month })).body.id);
+    const { current, earliestChange } = (await as(t).get('/payroll/rules')).body;
+    expect(earliestChange).toBe('2026-04');
+    const slab = [{ upTo: null, amount: 250 }];
+    expect((await as(t).put('/payroll/rules', { effectiveFrom: '2026-09', rules: { ...current, pt: { enabled: true, states: { 36: { male: slab, female: slab } } } } })).status).toBe(200);
+    for (const [i, pf] of [1800, 3000, 3000].entries()) {
+      expect((await as(t).post(`/payroll/runs/${ids[i]}/recalculate`)).body.changed).toHaveLength(2);
+      for (const s of (await as(t).get(`/payroll/runs/${ids[i]}`)).body.payslips) expect(s.calc.deductions).toMatchObject({ pt: 250, pf });
+    }
+    // Once September is approved, changes start in October.
+    expect((await as(t).post(`/payroll/runs/${ids[0]}/approve`)).status).toBe(200);
+    expect((await as(t).get('/payroll/rules')).body.earliestChange).toBe(M1);
   });
 
   it('shows salaries only to the roles that may see them', async () => {
