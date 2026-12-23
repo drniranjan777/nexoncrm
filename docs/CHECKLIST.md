@@ -59,6 +59,46 @@ Status as of 2026-10-15. "Verified" means covered by automated tests or exercise
 | PDFs | Currency code/name, exchange-rate line, amounts and words in the document currency, payment instructions section, balance-due highlight, "For <company>" block with seal + signature + signatory at bottom right; nothing reserved when not configured. Issued invoices / sent quotes use a snapshot of the authorization taken at that moment; replaced images are kept so old PDFs still render. |
 | Tests | `test/currency.test.ts` (10 scenarios incl. tenant isolation, invalid uploads, default change, conversion, payments, GST, catalog). |
 
+## Payroll, phase 1 (added 2026-12-23)
+- [x] Employees: automatic or typed employee number, personal, address, bank and government details (masked, shown on
+      request), photo, documents, positions with history, CSV import and export
+- [x] Salary: monthly gross split into Basic, DA, HRA, conveyance and special allowance; PF, ESI, professional tax and TDS;
+      company cost; salary changes by month
+- [x] Monthly payroll: unpaid leave, overtime, bonus, advance, other deductions; approve and lock, reopen with a reason,
+      mark as paid; register CSV; reminder on the 1st to 6th while last month is unpaid
+- [x] Salary slip PDF with HR seal and signature (company seal if none), one by one or as a ZIP
+- [x] HR role; accountants see monthly totals only
+
+### Phase 2 (added 2026-12-23)
+- [x] Exit: resignation or other reason, last working day, status Notice period, checklist, withdraw
+- [x] Final settlement: last month's salary, unused leave, notice not served, advance, gratuity and other amounts typed by HR;
+      payment due date; approved by owner or admin (a reason if the checklist is incomplete); reopen; PDF
+- [x] The last month is paid by the settlement or the monthly payroll, never both
+- [x] Relieving letter cum experience certificate, or the two separately; own number (EXP-0001); wording editable before
+      issuing, fixed after; a wrong letter is cancelled, not changed
+- [x] Salary slips (one or a whole month), settlements and letters emailed only to the address on the employee's record
+
+Limits: gratuity is typed, not calculated. No PF, ESI, professional tax or TDS is taken from leave pay, gratuity or other
+amounts in the settlement. The due date skips Sundays only. Salaries of earlier unpaid months are not added.
+
+### Phase 3 (added 2026-12-23)
+- [x] Employee login: HR invites from the employee's page; My HR shows only that person's details, approved slips, letters,
+      settlement, leave and tax declaration; needs no user seat; staff keep their role and get My HR as well
+- [x] Leave: types with yearly days, weekly offs, holidays, half days, balances and carry forward; the reporting manager or
+      HR approves; approved unpaid leave reduces that month's salary or the final settlement
+- [x] Old tax regime: yearly declaration by the employee, used for TDS only after HR accepts it; pension scheme switch, and
+      no pension share from age 58
+- [x] Monthly PF, ESI, professional tax and TDS reports (Excel), ECR text file and bank transfer sheet, all from approved
+      salaries, with a page that matches them to the payroll
+
+Limits: filing and bank payment are done outside the app. Check the ECR file on the EPFO portal before the first real filing;
+the ESIC portal wants its own template, so the columns are copied. No paid leave type is preset. Leave notices are in-app only.
+
+Limits: rates need an accountant's confirmation. TDS leaves out surcharge and estimates months before the first payroll.
+PF wages leave out overtime and bonus. Professional tax slabs are built in for Maharashtra only; add other states in Payroll
+Settings. Bank, PAN and UAN numbers are masked in the app but not encrypted in the database. The seeded Starter plan
+includes the `payroll` module; on an already deployed site a platform admin adds it to the plan.
+
 ## Not done / follow-ups
 
 - **Currency symbols in PDFs**: resolved. Bundled Noto Sans + Noto Sans Arabic (OFL, `apps/api/assets/fonts/`) print ₹, $, £, €, A$, C$, S$ and د.إ; `PDF_FONT_REGULAR`/`PDF_FONT_BOLD` override the body font.

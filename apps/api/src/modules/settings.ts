@@ -6,7 +6,7 @@ import { audit } from '../lib/audit.js';
 import { randomToken, sha256 } from '../lib/crypto.js';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { listParams, paged, qstr } from '../lib/list.js';
-import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from '../lib/permissions.js';
+import { FREE_ROLES, ALL_PERMISSIONS, PERMISSIONS, type Permission } from '../lib/permissions.js';
 import { DEFAULT_PREFIXES, type SequenceType } from '../lib/numbering.js';
 import { GSTIN_REGEX, GST_RATES } from '../lib/gst.js';
 import { tenantSettings } from '../lib/tenants.js';
@@ -130,7 +130,7 @@ settingsRouter.patch('/settings/sequences/:type', requirePerm('settings.manage')
 settingsRouter.get('/members/options', requireStaff, async (req, res) => {
   // Lightweight list for assignee pickers. Excludes customer portal users.
   const members = await prisma.membership.findMany({
-    where: { tenantId: tid(req), status: 'ACTIVE', role: { key: { not: 'customer' } } },
+    where: { tenantId: tid(req), status: 'ACTIVE', role: { key: { notIn: FREE_ROLES } } },
     select: { userId: true, user: { select: { name: true, email: true } }, role: { select: { key: true, name: true } } },
     orderBy: { user: { name: 'asc' } },
   });
@@ -162,10 +162,10 @@ function assertCanManageRole(req: Request, role: { name: string; permissions: st
 }
 
 async function assertSeat(tenantId: string, roleKey: string) {
-  if (roleKey === 'customer') return; // portal users do not consume seats
+  if (FREE_ROLES.includes(roleKey)) return; // portal users and employees do not consume seats
   const t = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, include: { plan: true } });
-  const used = await prisma.membership.count({ where: { tenantId, status: 'ACTIVE', role: { key: { not: 'customer' } } } });
-  const pending = await prisma.invitation.count({ where: { tenantId, acceptedAt: null, expiresAt: { gt: new Date() }, role: { key: { not: 'customer' } } } });
+  const used = await prisma.membership.count({ where: { tenantId, status: 'ACTIVE', role: { key: { notIn: FREE_ROLES } } } });
+  const pending = await prisma.invitation.count({ where: { tenantId, acceptedAt: null, expiresAt: { gt: new Date() }, role: { key: { notIn: FREE_ROLES } } } });
   if (used + pending >= (t.plan?.maxUsers ?? 5)) throw new HttpError(402, `Your plan allows ${t.plan?.maxUsers ?? 5} users. Upgrade to invite more.`);
 }
 
@@ -175,6 +175,7 @@ settingsRouter.post('/invitations', requirePerm('users.manage'), async (req, res
   if (!role) throw badRequest('Invalid role');
   if (role.key === 'owner' && req.ctx!.roleKey !== 'owner') throw forbidden('Only an owner can invite another owner');
   assertCanManageRole(req, role, 'invite people into');
+  if (role.key === 'employee') throw badRequest('Give an employee a login from their record under Employees');
   if (role.key === 'customer' && !body.customerId) throw badRequest('Choose the customer this portal user belongs to');
   await assertTenantRefs(tid(req), { customer: body.customerId });
   const existing = await prisma.membership.findFirst({ where: { tenantId: tid(req), user: { email: body.email } } });
@@ -216,6 +217,7 @@ settingsRouter.patch('/members/:id', requirePerm('users.manage'), async (req, re
     if (!role) throw badRequest('Invalid role');
     if (role.key === 'owner' && req.ctx!.roleKey !== 'owner') throw forbidden('Only an owner can grant the owner role');
     assertCanManageRole(req, role, 'assign');
+    if (FREE_ROLES.includes(m.role.key) && !FREE_ROLES.includes(role.key)) await assertSeat(tid(req), role.key);
   }
   if (m.role.key === 'owner' && (body.status === 'DISABLED' || (body.roleId && body.roleId !== m.roleId))) {
     const owners = await prisma.membership.count({ where: { tenantId: tid(req), status: 'ACTIVE', role: { key: 'owner' } } });
@@ -255,6 +257,7 @@ settingsRouter.patch('/roles/:id', requirePerm('users.manage'), async (req, res)
   const role = await prisma.role.findFirst({ where: { id: String(req.params.id), tenantId: tid(req) } });
   if (!role) throw notFound('Role');
   if (role.key === 'owner') throw badRequest('The owner role cannot be modified');
+  if (role.key === 'employee') throw badRequest('The Employee role only opens a person\'s own records. Create another role to give more access.');
   const body = parse(roleSchema.partial(), req.body);
   if (body.permissions) {
     const escalation = body.permissions.filter((p) => !can(req, p));
@@ -281,7 +284,7 @@ settingsRouter.get('/settings/subscription', requirePerm('subscription.manage', 
   const t = await prisma.tenant.findUniqueOrThrow({ where: { id: tid(req) }, include: { plan: true } });
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   const [users, customers, ai, plans] = await Promise.all([
-    prisma.membership.count({ where: { tenantId: t.id, status: 'ACTIVE', role: { key: { not: 'customer' } } } }),
+    prisma.membership.count({ where: { tenantId: t.id, status: 'ACTIVE', role: { key: { notIn: FREE_ROLES } } } }),
     prisma.customer.count({ where: { tenantId: t.id } }),
     prisma.aiUsage.count({ where: { tenantId: t.id, createdAt: { gte: monthStart } } }),
     prisma.plan.findMany({ where: { active: true }, orderBy: { priceMonthly: 'asc' } }),

@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Prisma, ProjectStatus } from '@prisma/client';
+import { FREE_ROLES } from '../lib/permissions.js';
 import { prisma } from '../lib/db.js';
 import { audit } from '../lib/audit.js';
 import { forbidden, notFound } from '../lib/errors.js';
@@ -159,7 +160,7 @@ projectsRouter.get('/team-assignments', requirePerm('projects.read'), async (req
       include: { project: { select: { id: true, code: true, name: true, status: true } } },
     }),
     prisma.membership.findMany({
-      where: { tenantId: tid(req), status: 'ACTIVE', role: { key: { not: 'customer' } } },
+      where: { tenantId: tid(req), status: 'ACTIVE', role: { key: { notIn: FREE_ROLES } } },
       select: { userId: true, title: true, user: { select: { name: true, email: true } }, role: { select: { name: true } } },
     }),
     prisma.task.groupBy({ by: ['assigneeId'], where: { tenantId: tid(req), status: { in: ['TODO', 'IN_PROGRESS', 'REVIEW'] } }, _count: true }),

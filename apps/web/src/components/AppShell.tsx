@@ -24,7 +24,7 @@ function useCollapsed() {
 }
 
 const OPEN_KEY = 'nx.nav.open';
-const isActivePath = (pathname: string, to: string) => (to === '/' || to === '/portal' || to === '/platform' ? pathname === to : pathname === to || pathname.startsWith(`${to}/`));
+const isActivePath = (pathname: string, to: string) => (to === '/' || to === '/portal' || to === '/platform' || to === '/my-hr' ? pathname === to : pathname === to || pathname.startsWith(`${to}/`));
 
 /** Which collapsible groups are open, remembered per browser. The group holding the current page always opens. */
 function useOpenGroups(groups: NavGroup[], pathname: string) {
@@ -51,7 +51,7 @@ function NavItems({ items, collapsed, onNavigate, id }: { items: NavGroup['items
     <ul id={id} className="space-y-0.5">
       {items.map((it) => (
         <li key={it.to}>
-          <NavLink to={it.to} end={it.to === '/' || it.to === '/portal' || it.to === '/platform'} onClick={onNavigate} title={collapsed ? it.label : undefined}
+          <NavLink to={it.to} end={it.to === '/' || it.to === '/portal' || it.to === '/platform' || it.to === '/my-hr'} onClick={onNavigate} title={collapsed ? it.label : undefined}
             className={({ isActive }) => itemClass(isActive, collapsed)}>
             <it.icon className="size-[17px] shrink-0" />
             <span className={cn('truncate', collapsed && 'lg:hidden')}>{it.label}</span>
@@ -379,7 +379,7 @@ function UserMenu({ platform }: { platform?: boolean }) {
 }
 
 export function AppShell({ mode = 'tenant' }: { mode?: 'tenant' | 'portal' | 'platform' }) {
-  const { can, hasModule, membership } = useAuth();
+  const { can, hasModule, membership, isEmployeeOnly } = useAuth();
   const [collapsed, toggle] = useCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -388,7 +388,7 @@ export function AppShell({ mode = 'tenant' }: { mode?: 'tenant' | 'portal' | 'pl
   const groups =
     mode === 'platform' ? PLATFORM_NAV
       : mode === 'portal' ? PORTAL_NAV
-        : NAV.map((g) => ({ ...g, items: g.items.filter((i) => (!i.perms || can(...i.perms)) && (!i.module || hasModule(i.module))) })).filter((g) => g.items.length);
+        : NAV.map((g) => ({ ...g, items: g.items.filter((i) => (!i.perms || can(...i.perms)) && (!i.employee || (i.employee === 'self' ? !!membership?.employeeId : !!membership?.managesTeam)) && (!i.module || hasModule(i.module))) })).filter((g) => g.items.length && !(isEmployeeOnly && g.placement === 'bottom'));
 
   const tenant = membership?.tenant;
   const brand = (
@@ -419,16 +419,16 @@ export function AppShell({ mode = 'tenant' }: { mode?: 'tenant' | 'portal' | 'pl
     <div className="flex min-h-full">
       <Sidebar groups={groups} collapsed={collapsed} onToggle={toggle} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} brand={brand} />
       <div className="flex min-w-0 flex-1 flex-col">
-        {mode === 'tenant' && trialEnds !== null && trialEnds <= 7 && (
+        {mode === 'tenant' && !isEmployeeOnly && trialEnds !== null && trialEnds <= 7 && (
           <div className="no-print bg-amber-50 px-4 py-2 text-center text-[13px] text-amber-800">
             Your trial ends in {Math.max(0, trialEnds)} day{trialEnds === 1 ? '' : 's'}. {can('subscription.manage') && <Link to="/settings/subscription" className="font-medium underline">Choose a plan</Link>}
           </div>
         )}
         <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur lg:px-6">
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
-          {mode === 'tenant' ? <GlobalSearch /> : <div className="flex-1" />}
+          {mode === 'tenant' && !isEmployeeOnly ? <GlobalSearch /> : <div className="flex-1" />}
           <div className="ml-auto flex items-center gap-1">
-            {mode === 'tenant' && <QuickCreate />}
+            {mode === 'tenant' && !isEmployeeOnly && <QuickCreate />}
             {mode !== 'platform' && <Notifications />}
             {mode === 'tenant' && can('settings.manage') && <Link to="/settings/company" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-ink" aria-label="Settings"><Settings className="size-[18px]" /></Link>}
             <UserMenu platform={mode === 'platform'} />

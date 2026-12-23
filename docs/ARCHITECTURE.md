@@ -59,6 +59,17 @@ pdf, gst, ai, queue, numbering).
   Converting one creates a DRAFT invoice (invoice series, recalculated, linked by `proformaInvoiceId`); the
   proforma row is claimed with a conditional update inside the transaction, so a second conversion fails.
   No payment is recorded and the invoice is not issued. Deleting that draft invoice reopens the proforma.
+* Payroll (`lib/payroll.ts`) is a pure calculation from a gross salary, a month's inputs and dated rules. Rules saved for a
+  month apply from that month on. Approving a run stores the calculation, employee, company and HR signature on each payslip,
+  so slips are drawn from that copy and later changes do not reach them. Reopening makes the run a draft again.
+* Employee exits (`modules/exits.ts`, `lib/settlement.ts`): the last month's salary is paid either by the settlement or by
+  the monthly payroll. An approved exit records `salaryMonth`, and payroll leaves the employee out of that month. Approval
+  freezes the figures and company details; letters store their text, company and signatory, and are only cancelled.
+* Employee self-service (`modules/selfService.ts`): the `employee` role has no permissions. `/my-hr` finds the record through
+  `Employee.userId` of the signed-in account, so no request carries an employee id. Leave (`lib/leave.ts`) stores the exact
+  dates counted when it is requested. Tax declarations keep `submitted` and `accepted` apart; only `accepted` reaches TDS.
+* Statutory reports (`lib/statutory.ts`) read the calculation stored on approved payslips and settlements, never current
+  salaries. The bank sheet uses current bank details and marks those changed since approval.
 * Document emails create an `EmailLog` (QUEUED → SENT when the SMTP server accepts it, FAILED, or
   NOT_CONFIGURED without SMTP). DELIVERED / BOUNCED exist for provider webhooks, which are not wired yet.
 * Document numbers come from `DocumentSequence` rows incremented in a transaction.

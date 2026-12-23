@@ -5,6 +5,9 @@ import { api, ApiError, getTenantId, setTenantId } from './api';
 export interface Membership {
   id: string;
   customerId: string | null;
+  /** This person's own employee record in the workspace, shown under My HR. */
+  employeeId?: string | null;
+  managesTeam?: boolean;
   role: { key: string; name: string; permissions: string[] };
   tenant: { id: string; name: string; slug: string; status: string; brandColor: string; logoFileId: string | null; trialEndsAt: string | null; orgCode?: string | null; createdAt?: string; plan: { name: string; modules: string[] } | null };
 }
@@ -24,6 +27,8 @@ interface AuthState {
   can: (...perms: string[]) => boolean;
   hasModule: (mod: string) => boolean;
   isPortal: boolean;
+  /** Signed in only as an employee: My HR is all there is. */
+  isEmployeeOnly: boolean;
   switchTenant: (id: string) => void;
   setMe: (me: Me | null) => void;
   logout: () => Promise<void>;
@@ -115,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     me, membership, can, hasModule, switchTenant, setMe, logout,
     isPortal: membership?.role.key === 'customer',
+    isEmployeeOnly: membership?.role.key === 'employee',
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

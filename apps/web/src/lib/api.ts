@@ -76,6 +76,11 @@ export const api = {
     const res = await request<Response>('GET', path, undefined, { raw: true });
     return URL.createObjectURL(await res.blob());
   },
+  /** For a PDF made from what is on screen. The caller revokes the URL. */
+  async postObjectUrl(path: string, body: unknown) {
+    const res = await request<Response>('POST', path, body, { raw: true });
+    return URL.createObjectURL(await res.blob());
+  },
   /** An optional body is sent as JSON (e.g. a typed confirmation). */
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
   /** Downloads a file (PDF/CSV) from an authenticated endpoint. */

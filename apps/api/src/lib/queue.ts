@@ -43,16 +43,20 @@ const connection = () => {
   };
 };
 
+const inProcess = new Map<string, Promise<void>>();
+
 export async function enqueueEmail(msg: EmailJob) {
   if (emailQueue) {
     await emailQueue.add('send', msg, { attempts: EMAIL_ATTEMPTS, backoff: { type: 'exponential', delay: 10_000 }, removeOnComplete: 500 });
     return;
   }
-  // In-process fallback: fire and forget, never fail the request because email failed.
-  sendAndRecord(msg).catch(async (err) => {
+  // In-process fallback: fire and forget, never fail the request because email failed. One at a time per organization, so sending a
+  // month of salary slips does not open many connections to the mail server at once.
+  const key = msg.tenantId ?? '';
+  inProcess.set(key, (inProcess.get(key) ?? Promise.resolve()).then(() => sendAndRecord(msg)).catch(async (err) => {
     console.error('[mail] send failed', err);
     await recordEmail(msg.logId, { status: 'FAILED', error: String((err as Error)?.message ?? err).slice(0, 500) });
-  });
+  }));
 }
 
 export async function startJobs() {

@@ -9,6 +9,7 @@ import { badRequest, conflict, notFound, unauthorized } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { enqueueEmail } from '../lib/queue.js';
 import { provisionTenant } from '../lib/tenants.js';
+import { linkEmployee } from './employeeLogin.js';
 import { requireAuth, SESSION_COOKIE, sessionCookieOptions } from '../middleware/auth.js';
 import { parse } from '../middleware/validate.js';
 import type { Request, Response } from 'express';
@@ -42,6 +43,7 @@ export async function loadMe(userId: string) {
     where: { id: userId },
     select: {
       id: true, email: true, name: true, isSuperAdmin: true, defaultTenantId: true,
+      employees: { select: { id: true, tenantId: true, status: true, _count: { select: { reports: { where: { status: { not: 'RELIEVED' } } } } } } },
       memberships: {
         where: { status: 'ACTIVE' },
         select: {
@@ -52,7 +54,15 @@ export async function loadMe(userId: string) {
       },
     },
   });
-  return user;
+  // `employeeId` marks the workspaces where this person has My HR.
+  const { employees, memberships, ...me } = user;
+  return {
+    ...me,
+    memberships: memberships.map((m) => {
+      const e = employees.find((x) => x.tenantId === m.tenant.id);
+      return { ...m, employeeId: e?.id ?? null, managesTeam: !!e && e.status !== 'RELIEVED' && e._count.reports > 0 };
+    }),
+  };
 }
 
 // Self-service signup creates a user and a new workspace (tenant) they own.
@@ -213,7 +223,7 @@ authRouter.get('/invitations/:token', async (req, res) => {
   });
   if (!inv || inv.acceptedAt || inv.expiresAt < new Date()) throw notFound('Invitation');
   const existing = await prisma.user.findUnique({ where: { email: inv.email }, select: { id: true } });
-  res.json({ email: inv.email, tenantName: inv.tenant.name, roleName: inv.role.name, hasAccount: !!existing });
+  res.json({ email: inv.email, tenantName: inv.tenant.name, roleName: inv.role.name, hasAccount: !!existing, forEmployee: !!inv.employeeId });
 });
 
 authRouter.post('/invitations/:token/accept', limiter, async (req, res) => {
@@ -230,14 +240,18 @@ authRouter.post('/invitations/:token/accept', limiter, async (req, res) => {
     const body = parse(z.object({ name: z.string().min(2).max(100), password }), req.body);
     user = await prisma.user.create({ data: { email: inv.email, name: body.name, passwordHash: await bcrypt.hash(body.password, 12) } });
   }
-  await prisma.$transaction([
-    prisma.membership.upsert({
-      where: { tenantId_userId: { tenantId: inv.tenantId, userId: user.id } },
-      create: { tenantId: inv.tenantId, userId: user.id, roleId: inv.roleId, customerId: inv.customerId },
-      update: { roleId: inv.roleId, status: 'ACTIVE', customerId: inv.customerId },
-    }),
-    prisma.invitation.update({ where: { id: inv.id }, data: { acceptedAt: new Date() } }),
-  ]);
+  const userId = user.id;
+  await prisma.$transaction(async (tx) => {
+    if (inv.employeeId) await linkEmployee(tx, { ...inv, employeeId: inv.employeeId }, userId);
+    else {
+      await tx.membership.upsert({
+        where: { tenantId_userId: { tenantId: inv.tenantId, userId } },
+        create: { tenantId: inv.tenantId, userId, roleId: inv.roleId, customerId: inv.customerId },
+        update: { roleId: inv.roleId, status: 'ACTIVE', customerId: inv.customerId },
+      });
+    }
+    await tx.invitation.update({ where: { id: inv.id }, data: { acceptedAt: new Date() } });
+  });
   await prisma.auditLog.create({
     data: { tenantId: inv.tenantId, action: 'users.invite_accepted', actorId: user.id, actorEmail: user.email, entityType: 'invitation', entityId: inv.id, ip: req.ip },
   });

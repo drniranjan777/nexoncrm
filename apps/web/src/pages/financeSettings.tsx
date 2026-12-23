@@ -137,29 +137,29 @@ interface Authorization {
 type Toggles = Pick<Authorization, 'showSignatureOnInvoice' | 'showSealOnInvoice' | 'showSignatureOnQuote' | 'showSealOnQuote'>;
 
 /** Loads a private seal/signature image (authenticated) as an object URL. */
-function useAuthImage(kind: 'seal' | 'signature', fileId: string | null) {
+function useAuthImage(kind: 'seal' | 'signature', fileId: string | null, base = '/settings/authorization') {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!fileId) { setUrl(null); return; }
     let revoked = false; let current: string | null = null;
-    api.objectUrl(`/settings/authorization/${kind}/image`).then((u) => { if (revoked) URL.revokeObjectURL(u); else { current = u; setUrl(u); } }).catch(() => setUrl(null));
+    api.objectUrl(`${base}/${kind}/image`).then((u) => { if (revoked) URL.revokeObjectURL(u); else { current = u; setUrl(u); } }).catch(() => setUrl(null));
     return () => { revoked = true; if (current) URL.revokeObjectURL(current); };
-  }, [kind, fileId]);
+  }, [kind, fileId, base]);
   return url;
 }
 
-function ImageCard({ kind, fileId, onChanged }: { kind: 'seal' | 'signature'; fileId: string | null; onChanged: () => void }) {
+/** Upload card for a seal or signature. `base` is the API path of the pair, e.g. the HR seal and signature. */
+export function ImageCard({ kind, fileId, onChanged, base = '/settings/authorization', label = kind === 'seal' ? 'Company seal' : 'Authorized signature' }: { kind: 'seal' | 'signature'; fileId: string | null; onChanged: () => void; base?: string; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
-  const url = useAuthImage(kind, fileId);
+  const url = useAuthImage(kind, fileId, base);
   const [confirm, setConfirm] = useState(false);
-  const label = kind === 'seal' ? 'Company seal' : 'Authorized signature';
   const upload = useAction(async (file: File) => {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Upload a PNG, JPG or WebP image');
     if (file.size > 2 * 1024 * 1024) throw new Error('The image must be 2 MB or smaller');
     const fd = new FormData(); fd.append('file', file);
-    return api.post(`/settings/authorization/${kind}`, fd);
+    return api.post(`${base}/${kind}`, fd);
   }, { success: `${label} uploaded`, onSuccess: onChanged });
-  const remove = useAction(() => api.delete(`/settings/authorization/${kind}`), { success: `${label} removed`, onSuccess: () => { setConfirm(false); onChanged(); } });
+  const remove = useAction(() => api.delete(`${base}/${kind}`), { success: `${label} removed`, onSuccess: () => { setConfirm(false); onChanged(); } });
   return (
     <div className="flex flex-col rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex items-center gap-2">

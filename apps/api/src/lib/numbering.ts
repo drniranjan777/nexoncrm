@@ -1,7 +1,7 @@
 import type { Tx } from './db.js';
 
 export type SequenceType =
-  | 'QUOTATION' | 'PROFORMA' | 'INVOICE' | 'CREDIT_NOTE' | 'PAYMENT' | 'TICKET' | 'FEEDBACK' | 'CUSTOMER' | 'PROJECT';
+  | 'QUOTATION' | 'PROFORMA' | 'INVOICE' | 'CREDIT_NOTE' | 'PAYMENT' | 'TICKET' | 'FEEDBACK' | 'CUSTOMER' | 'PROJECT' | 'EMPLOYEE' | 'LETTER';
 
 export const DEFAULT_PREFIXES: Record<SequenceType, string> = {
   QUOTATION: 'QT-',
@@ -13,6 +13,8 @@ export const DEFAULT_PREFIXES: Record<SequenceType, string> = {
   FEEDBACK: 'FB-',
   CUSTOMER: 'CUS-',
   PROJECT: 'PRJ-',
+  EMPLOYEE: 'EMP-',
+  LETTER: 'EXP-',
 };
 
 /**

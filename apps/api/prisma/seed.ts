@@ -24,7 +24,7 @@ async function main() {
   const hash = await bcrypt.hash(PASSWORD, 12);
 
   const plans = [
-    { code: 'starter', name: 'Starter', priceMonthly: 1999, maxUsers: 5, maxCustomers: 300, storageMb: 2048, aiRequests: 200, modules: ['crm', 'feedback', 'projects', 'support', 'finance', 'reports'] },
+    { code: 'starter', name: 'Starter', priceMonthly: 1999, maxUsers: 5, maxCustomers: 300, storageMb: 2048, aiRequests: 200, modules: ['crm', 'feedback', 'projects', 'support', 'finance', 'payroll', 'reports'] },
     { code: 'growth', name: 'Growth', priceMonthly: 4999, maxUsers: 20, maxCustomers: 3000, storageMb: 20480, aiRequests: 2000, modules: [] as string[] },
     { code: 'enterprise', name: 'Enterprise', priceMonthly: 14999, maxUsers: 200, maxCustomers: 100000, storageMb: 204800, aiRequests: 20000, modules: [] as string[] },
   ];

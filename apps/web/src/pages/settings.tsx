@@ -124,7 +124,7 @@ export function UsersSettings() {
               <TD><div className="flex items-center gap-3"><Avatar name={m.user.name} /><div><p className="font-medium">{m.user.name}{m.user.id === me?.id && <span className="ml-1 text-xs text-muted">(you)</span>}</p><p className="text-xs text-muted">{m.user.email}</p></div></div></TD>
               <TD>
                 <Select value={m.role.id} disabled={m.user.id === me?.id} className="w-48" onChange={(e) => updateMember.mutate({ id: m.id, roleId: e.target.value })}>
-                  {roles.data!.roles.filter((r) => r.key !== 'customer' || m.role.key === 'customer').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  {roles.data!.roles.filter((r) => (r.key !== 'customer' && r.key !== 'employee') || m.role.key === r.key).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </Select>
               </TD>
               <TD><StatusBadge status={m.status} /></TD>
@@ -151,7 +151,7 @@ export function UsersSettings() {
               <TD className="text-slate-600">{r.permissions.length} permissions</TD>
               <TD className="text-right tabular-nums">{r._count.memberships}</TD>
               <TD className="whitespace-nowrap text-right">
-                {r.key !== 'owner' && <Button variant="ghost" size="sm" onClick={() => setRoleEdit(r)}>Edit</Button>}
+                {r.key !== 'owner' && r.key !== 'employee' && <Button variant="ghost" size="sm" onClick={() => setRoleEdit(r)}>Edit</Button>}
                 {!r.isSystem && <Button variant="ghost" size="sm" className="text-red-600" onClick={() => delRole.mutate(r.id)}>Delete</Button>}
               </TD>
             </tr>
@@ -169,7 +169,7 @@ export function UsersSettings() {
         ) : (
           <div className="space-y-4">
             <Field label="Email"><Input type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></Field>
-            <Field label="Role"><Select value={invite.roleId} onChange={(e) => setInvite({ ...invite, roleId: e.target.value })}><option value="">Select role</option>{roles.data!.roles.filter((r) => r.key !== 'owner' || can('subscription.manage')).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
+            <Field label="Role"><Select value={invite.roleId} onChange={(e) => setInvite({ ...invite, roleId: e.target.value })}><option value="">Select role</option>{roles.data!.roles.filter((r) => r.key !== 'employee' && (r.key !== 'owner' || can('subscription.manage'))).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
             {selectedRole?.key === 'customer' && <Field label="Customer account" hint="The portal user can only see this customer's records"><CustomerPicker value={invite.customerId} onChange={(id) => setInvite({ ...invite, customerId: id })} placeholder="Search customers" /></Field>}
             {selectedRole && <p className="text-xs text-muted">{selectedRole.description}</p>}
           </div>

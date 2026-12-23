@@ -3,7 +3,7 @@ import {
   Activity, BarChart3, BookOpen, Briefcase, Building2, CalendarClock, CheckSquare, ClipboardCheck, CreditCard, FileMinus, FileText,
   FolderKanban, FolderOpen, Gauge, Headphones, Inbox, KanbanSquare, LayoutDashboard, LifeBuoy, ListChecks, MessageSquareHeart,
   Milestone, Package, PieChart, Plug, Receipt, ScrollText, Settings2, Shield, Tags, Target, TrendingUp, UserCog, Users, UsersRound, Wallet, Bell,
-  Repeat, ReceiptIndianRupee, Landmark, Timer, LibraryBig, Building, Coins, FileCheck2, Percent, Mail,
+  Repeat, ReceiptIndianRupee, Landmark, Timer, LibraryBig, Building, Coins, FileCheck2, Percent, Mail, IdCard, Banknote, SlidersHorizontal, CalendarDays, FileSpreadsheet,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -13,6 +13,8 @@ export interface NavItem {
   /** Shown when the member has ANY of these permissions. */
   perms?: string[];
   module?: string;
+  /** 'self': has an employee record here. 'manager': other employees report to them. */
+  employee?: 'self' | 'manager';
 }
 
 export interface NavGroup {
@@ -26,6 +28,17 @@ export interface NavGroup {
 
 export const NAV: NavGroup[] = [
   { label: 'Overview', fixed: true, items: [{ label: 'Home', to: '/', icon: LayoutDashboard, perms: ['dashboard.read'] }] },
+  {
+    label: 'My HR',
+    items: [
+      { label: 'My Details', to: '/my-hr', icon: IdCard, employee: 'self', module: 'payroll' },
+      { label: 'Salary Slips', to: '/my-hr/payslips', icon: Banknote, employee: 'self', module: 'payroll' },
+      { label: 'My Leave', to: '/my-hr/leave', icon: CalendarDays, employee: 'self', module: 'payroll' },
+      { label: 'Team Leave', to: '/my-hr/team', icon: Users, employee: 'manager', module: 'payroll' },
+      { label: 'Tax Declaration', to: '/my-hr/tax', icon: Percent, employee: 'self', module: 'payroll' },
+      { label: 'My Documents', to: '/my-hr/documents', icon: FileText, employee: 'self', module: 'payroll' },
+    ],
+  },
   {
     label: 'Sales & Billing',
     items: [
@@ -69,6 +82,16 @@ export const NAV: NavGroup[] = [
       { label: 'Milestones', to: '/milestones', icon: Milestone, perms: ['projects.read', 'projects.read_assigned'], module: 'projects' },
       { label: 'Team Assignments', to: '/team', icon: Users, perms: ['projects.read'], module: 'projects' },
       { label: 'Files', to: '/files', icon: FolderOpen, perms: ['files.read'] },
+    ],
+  },
+  {
+    label: 'HR & Payroll',
+    items: [
+      { label: 'Employees', to: '/employees', icon: IdCard, perms: ['employees.read'], module: 'payroll' },
+      { label: 'Payroll', to: '/payroll', icon: Banknote, perms: ['payroll.read', 'payroll.summary'], module: 'payroll' },
+      { label: 'Leave', to: '/leave', icon: CalendarDays, perms: ['employees.manage'], module: 'payroll' },
+      { label: 'PF, ESI & Tax Reports', to: '/payroll-reports', icon: FileSpreadsheet, perms: ['payroll.read', 'payroll.summary'], module: 'payroll' },
+      { label: 'Payroll Settings', to: '/payroll-settings', icon: SlidersHorizontal, perms: ['payroll.approve'], module: 'payroll' },
     ],
   },
   {

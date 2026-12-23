@@ -90,9 +90,9 @@ const fontPair = (regular?: string, bold = regular) =>
 const unicodeFont = fontPair(process.env.PDF_FONT_REGULAR, process.env.PDF_FONT_BOLD ?? process.env.PDF_FONT_REGULAR)
   ?? fontPair(path.join(FONT_DIR, 'NotoSans-Regular.ttf'), path.join(FONT_DIR, 'NotoSans-Bold.ttf'));
 const arabicFont = fontPair(path.join(FONT_DIR, 'NotoSansArabic-Regular.ttf'), path.join(FONT_DIR, 'NotoSansArabic-Bold.ttf'));
-const F = unicodeFont ? { regular: 'Body', bold: 'Body-Bold' } : { regular: 'Helvetica', bold: 'Helvetica-Bold' };
+export const F = unicodeFont ? { regular: 'Body', bold: 'Body-Bold' } : { regular: 'Helvetica', bold: 'Helvetica-Bold' };
 /** A4 document; pages are buffered so the footer can be stamped on each page at the end. */
-function newPdf() {
+export function newPdf() {
   const pdf = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
   if (unicodeFont) {
     pdf.registerFont('Body', unicodeFont.regular);
@@ -207,7 +207,7 @@ const AUTH_WIDTH = 230;
 const NAVY = '#0f2a5c';
 const ACCENT = '#0f766e';
 const authImageHeight = (a: AuthorizationBlock) => (a.seal || a.signature ? 96 : 30); // without images, leave a short space for a wet signature
-const authHeight = (a: AuthorizationBlock) => 22 + authImageHeight(a) + 40;
+export const authHeight = (a: AuthorizationBlock) => 22 + authImageHeight(a) + 40;
 
 /** Shaded section title with an accent bar on the left. Returns where the section's content starts. */
 function sectionHeader(pdf: PDFKit.PDFDocument, title: string, x: number, y: number, w: number) {
@@ -268,7 +268,7 @@ function drawNoteSection(pdf: PDFKit.PDFDocument, fallbackTitle: string, body: s
 }
 
 /** "For <Company>", the signature stamped over the seal, then the signatory's name and designation, centred. */
-function drawAuthorization(pdf: PDFKit.PDFDocument, a: AuthorizationBlock, y: number, right: number) {
+export function drawAuthorization(pdf: PDFKit.PDFDocument, a: AuthorizationBlock, y: number, right: number) {
   const width = AUTH_WIDTH;
   const x = right - width;
   const imgH = authImageHeight(a);

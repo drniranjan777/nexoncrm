@@ -69,6 +69,12 @@ model Tenant {
   showSealOnInvoice      Boolean      @default(true)
   showSignatureOnQuote   Boolean      @default(true)
   showSealOnQuote        Boolean      @default(true)
+  /// HR seal and signature printed on salary slips (private files, entityType "authorization"). Without an HR seal
+  /// the company seal is used.
+  hrSealFileId           String?
+  hrSignatureFileId      String?
+  hrSignatoryName        String?
+  hrSignatoryDesignation String?
   /// Public numeric organization ID shown to users (like an account number).
   orgCode                String?      @unique
   fiscalYearStartMonth   Int          @default(4) // April, Indian financial year
@@ -79,6 +85,15 @@ model Tenant {
 
   memberships        Membership[]
   currencies         TenantCurrency[]
+  departments        Department[]
+  positions          Position[]
+  employees          Employee[]
+  payrollRuleSets    PayrollRuleSet[]
+  payrollRuns        PayrollRun[]
+  leaveTypes         LeaveType[]
+  holidays           Holiday[]
+  /// Days of the week that are off, 0 = Sunday. Not counted as leave.
+  weeklyOff          Int[]               @default([0])
   exchangeRates      ExchangeRate[]
   recurringProfiles  RecurringProfile[]
   expenses           Expense[]
@@ -184,6 +199,7 @@ model User {
   sessions    Session[]
   resetTokens PasswordResetToken[]
   memberships Membership[]
+  employees   Employee[]
 }
 
 model Session {
@@ -257,6 +273,9 @@ model Invitation {
   roleId      String
   role        Role      @relation(fields: [roleId], references: [id])
   customerId  String?
+  /// Set when HR invites an employee to their own login: accepting links the account to this record.
+  employeeId  String?
+  employee    Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   tokenHash   String    @unique
   expiresAt   DateTime
   acceptedAt  DateTime?
@@ -1455,4 +1474,416 @@ model TenantMailServer {
   updatedById   String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+// ───────────────────────── HR & Payroll ─────────────────────────
+
+model Department {
+  id        String     @id @default(cuid())
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime   @default(now())
+  positions Position[]
+
+  @@unique([tenantId, name])
+}
+
+model Position {
+  id           String             @id @default(cuid())
+  tenantId     String
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  departmentId String
+  department   Department         @relation(fields: [departmentId], references: [id], onDelete: NoAction)
+  title        String
+  isActive     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  employees    Employee[]
+  history      EmployeePosition[]
+
+  @@unique([tenantId, title])
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  NOTICE
+  RELIEVED
+}
+
+model Employee {
+  id               String         @id @default(cuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Employee number, e.g. EMP-0001.
+  code             String
+  name             String
+  guardianName     String?
+  guardianRelation String? // FATHER | MOTHER | SPOUSE
+  dateOfBirth      DateTime?      @db.Date
+  gender           String? // MALE | FEMALE | OTHER
+  photoFileId      String?
+  mobile           String
+  personalEmail    String?
+  officeEmail      String?
+  emergencyName    String?
+  emergencyPhone   String?
+  addressLine      String?
+  city             String?
+  state            String?
+  postalCode       String?
+  permanentAddress String?
+  permanentCity    String?
+  permanentState   String?
+  permanentPostal  String?
+  joiningDate      DateTime       @db.Date
+  lastWorkingDay   DateTime?      @db.Date
+  status           EmployeeStatus @default(ACTIVE)
+  positionId       String
+  position         Position       @relation(fields: [positionId], references: [id], onDelete: NoAction)
+  managerId        String?
+  manager          Employee?      @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports          Employee[]     @relation("Reports")
+  employmentType   String         @default("FULL_TIME") // FULL_TIME | PART_TIME | CONTRACT | INTERN
+  workLocation     String?
+  /// GST state code of the place of work; decides professional tax.
+  workStateCode    String?
+  bankAccount      String?
+  bankIfsc         String?
+  bankName         String?
+  pan              String?
+  uan              String?
+  pfNumber         String?
+  esiNumber        String?
+  pfApplies        Boolean        @default(true)
+  esiApplies       Boolean        @default(true)
+  ptApplies        Boolean        @default(true)
+  tdsApplies       Boolean        @default(true)
+  /// Member of the pension scheme (EPS); otherwise the whole company share goes to PF.
+  epsApplies       Boolean        @default(true)
+  /// Account that sees this record in My HR.
+  userId           String?
+  user             User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  notes            String?
+  createdById      String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  positions        EmployeePosition[]
+  salaries         SalaryStructure[]
+  payslips         Payslip[]
+  exits            EmployeeExit[]
+  letters          EmployeeLetter[]
+  invitations      Invitation[]
+  leaveRequests    LeaveRequest[]
+  leaveAdjustments LeaveAdjustment[]
+  taxDeclarations  TaxDeclaration[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, userId])
+  @@index([tenantId, status])
+}
+
+/// Position history; the title and department are copied so later renames do not rewrite the past.
+model EmployeePosition {
+  id            String   @id @default(cuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  positionId    String
+  position      Position @relation(fields: [positionId], references: [id], onDelete: NoAction)
+  title         String
+  department    String
+  effectiveFrom DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  @@index([employeeId, effectiveFrom])
+}
+
+/// Monthly gross from a month on. Null split fields use the company's payroll settings.
+model SalaryStructure {
+  id            String   @id @default(cuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  effectiveFrom String // YYYY-MM
+  gross         Decimal  @db.Decimal(14, 2)
+  basicPct      Decimal? @db.Decimal(5, 2)
+  hraPct        Decimal? @db.Decimal(5, 2)
+  conveyance    Decimal? @db.Decimal(14, 2)
+  note          String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@unique([employeeId, effectiveFrom])
+}
+
+/// Payroll rates and switches a tenant saved, in force from a month. Months before the first use the built-in rules.
+model PayrollRuleSet {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  effectiveFrom String // YYYY-MM
+  rules         Json
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([tenantId, effectiveFrom])
+}
+
+enum PayrollStatus {
+  DRAFT
+  LOCKED
+  PAID
+}
+
+model PayrollRun {
+  id               String        @id @default(cuid())
+  tenantId         String
+  tenant           Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  month            String // YYYY-MM
+  status           PayrollStatus @default(DRAFT)
+  /// Company details and HR seal/signature frozen when the month is locked.
+  company          Json?
+  authorization    Json?
+  approvedAt       DateTime?
+  approvedById     String?
+  paidAt           DateTime?     @db.Date
+  paymentReference String?
+  reopenReason     String?
+  createdById      String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  payslips         Payslip[]
+
+  @@unique([tenantId, month])
+}
+
+model Payslip {
+  id                  String     @id @default(cuid())
+  tenantId            String
+  runId               String
+  run                 PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employeeId          String
+  employee            Employee   @relation(fields: [employeeId], references: [id], onDelete: NoAction)
+  // Entered by HR
+  lopDays             Decimal    @default(0) @db.Decimal(5, 2)
+  /// Unpaid days from approved leave, on top of `lopDays`.
+  leaveDays           Decimal    @default(0) @db.Decimal(5, 2)
+  overtime            Decimal    @default(0) @db.Decimal(14, 2)
+  bonus               Decimal    @default(0) @db.Decimal(14, 2)
+  advance             Decimal    @default(0) @db.Decimal(14, 2)
+  otherDeduction      Decimal    @default(0) @db.Decimal(14, 2)
+  otherDeductionLabel String?
+  tdsOverride         Decimal?   @db.Decimal(14, 2)
+  // Calculated
+  totalEarnings       Decimal    @db.Decimal(14, 2)
+  totalDeductions     Decimal    @db.Decimal(14, 2)
+  tds                 Decimal    @default(0) @db.Decimal(14, 2)
+  netPay              Decimal    @db.Decimal(14, 2)
+  employerCost        Decimal    @db.Decimal(14, 2)
+  /// Full breakdown (lib/payroll.ts PayslipCalc) and the employee details as printed.
+  calc                Json
+  employeeSnapshot    Json
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  @@unique([runId, employeeId])
+  @@index([tenantId, employeeId])
+}
+
+enum ExitStatus {
+  OPEN
+  APPROVED
+  WITHDRAWN
+}
+
+/// An employee leaving: resignation, checklist, final settlement and letters.
+model EmployeeExit {
+  id                  String         @id @default(cuid())
+  tenantId            String
+  employeeId          String
+  employee            Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// The employee id while the exit is open or approved, null once withdrawn: allows one current exit per employee.
+  activeKey           String?        @unique
+  status              ExitStatus     @default(OPEN)
+  type                String         @default("RESIGNATION") // RESIGNATION | TERMINATION | CONTRACT_END | RETIREMENT | OTHER
+  /// Date of the resignation, or of the notice given by the company.
+  noticeDate          DateTime?      @db.Date
+  lastWorkingDay      DateTime       @db.Date
+  reason              String?
+  /// Restored when the exit is withdrawn.
+  previousStatus      EmployeeStatus
+  previousLastDay     DateTime?      @db.Date
+  // Final settlement, entered by HR
+  includeSalary       Boolean        @default(true)
+  lopDays             Decimal        @default(0) @db.Decimal(5, 2)
+  overtime            Decimal        @default(0) @db.Decimal(14, 2)
+  bonus               Decimal        @default(0) @db.Decimal(14, 2)
+  tdsOverride         Decimal?       @db.Decimal(14, 2)
+  leaveDays           Decimal        @default(0) @db.Decimal(5, 2)
+  noticeDays          Decimal        @default(0) @db.Decimal(5, 2)
+  /// Amount for one day of leave or notice; null = monthly gross divided like an unpaid day.
+  dayRate             Decimal?       @db.Decimal(14, 2)
+  gratuity            Decimal        @default(0) @db.Decimal(14, 2)
+  otherEarning        Decimal        @default(0) @db.Decimal(14, 2)
+  otherEarningLabel   String?
+  advance             Decimal        @default(0) @db.Decimal(14, 2)
+  otherDeduction      Decimal        @default(0) @db.Decimal(14, 2)
+  otherDeductionLabel String?
+  // Frozen on approval
+  settlement          Json?
+  /// Month whose salary the settlement paid; the monthly payroll leaves the employee out of that month.
+  salaryMonth         String?
+  company             Json?
+  authorization       Json?
+  employeeSnapshot    Json?
+  approvedAt          DateTime?
+  approvedById        String?
+  overrideReason      String?
+  reopenReason        String?
+  paidAt              DateTime?      @db.Date
+  paymentReference    String?
+  createdById         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  tasks   ExitTask[]
+  letters EmployeeLetter[]
+
+  @@index([tenantId, status])
+  @@index([employeeId])
+}
+
+model ExitTask {
+  id       String       @id @default(cuid())
+  exitId   String
+  exit     EmployeeExit @relation(fields: [exitId], references: [id], onDelete: Cascade)
+  label    String
+  sort     Int          @default(0)
+  doneAt   DateTime?
+  doneById String?
+
+  @@index([exitId])
+}
+
+/// An issued letter. Printed only from what is stored here, so it never changes.
+model EmployeeLetter {
+  id            String       @id @default(cuid())
+  tenantId      String
+  employeeId    String
+  employee      Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  exitId        String
+  exit          EmployeeExit @relation(fields: [exitId], references: [id], onDelete: Cascade)
+  number        String
+  kind          String // COMBINED | RELIEVING | EXPERIENCE
+  issueDate     DateTime     @db.Date
+  body          String
+  company       Json
+  authorization Json
+  cancelledAt   DateTime?
+  cancelReason  String?
+  issuedById    String?
+  createdAt     DateTime     @default(now())
+
+  @@unique([tenantId, number])
+  @@index([exitId])
+}
+
+// ───────────────────────── Leave and employee self-service ─────────────────────────
+
+model LeaveType {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name         String
+  /// Unpaid leave is taken off the salary.
+  paid         Boolean  @default(true)
+  /// Days given each calendar year; null = no limit.
+  daysPerYear  Decimal? @db.Decimal(5, 1)
+  /// Weekly offs and holidays inside the leave count as leave too.
+  countOffDays Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  requests    LeaveRequest[]
+  adjustments LeaveAdjustment[]
+
+  @@unique([tenantId, name])
+}
+
+/// Days added to or taken from someone's yearly allowance, e.g. carried forward from last year.
+model LeaveAdjustment {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  typeId      String
+  type        LeaveType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  year        Int
+  days        Decimal   @db.Decimal(5, 1)
+  note        String?
+  updatedById String?
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([employeeId, typeId, year])
+}
+
+model Holiday {
+  id       String   @id @default(cuid())
+  tenantId String
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  date     DateTime @db.Date
+  name     String
+
+  @@unique([tenantId, date])
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  tenantId     String
+  employeeId   String
+  employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  typeId       String
+  type         LeaveType   @relation(fields: [typeId], references: [id], onDelete: NoAction)
+  from         DateTime    @db.Date
+  to           DateTime    @db.Date
+  halfDay      Boolean     @default(false)
+  /// The dates counted as leave when it was requested, so later changes to holidays do not alter it.
+  dates        DateTime[]  @db.Date
+  reason       String?
+  status       LeaveStatus @default(PENDING)
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([tenantId, status])
+  @@index([employeeId, from])
+}
+
+/// Tax regime and deductions of an employee for a tax year. Only what HR accepted changes the TDS.
+model TaxDeclaration {
+  id           String    @id @default(cuid())
+  tenantId     String
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// First month of the tax year, e.g. 2026-04.
+  taxYear      String
+  submitted    Json?
+  submittedAt  DateTime?
+  accepted     Json?
+  acceptedAt   DateTime?
+  acceptedById String?
+  note         String?
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([employeeId, taxYear])
+  @@index([tenantId, taxYear])
 }

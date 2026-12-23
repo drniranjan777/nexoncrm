@@ -89,6 +89,25 @@ const ReportViewerPage = L(rc, 'ReportViewerPage');
 const GstFilingPage = L(() => import('./pages/gst'), 'GstFilingPage');
 const OrganizationsPage = L(() => import('./pages/organizations'), 'OrganizationsPage');
 
+const emp = () => import('./pages/employees');
+const EmployeesPage = L(emp, 'EmployeesPage');
+const EmployeeFormPage = L(emp, 'EmployeeFormPage');
+const EmployeeDetail = L(emp, 'EmployeeDetail');
+const payr = () => import('./pages/payroll');
+const PayrollPage = L(payr, 'PayrollPage');
+const PayrollRunPage = L(payr, 'PayrollRunPage');
+const PayrollSettingsPage = L(() => import('./pages/payrollSettings'), 'PayrollSettingsPage');
+
+const LeavePage = L(() => import('./pages/leave'), 'LeavePage');
+const PayrollReportsPage = L(() => import('./pages/payrollReports'), 'PayrollReportsPage');
+const my = () => import('./pages/myHr');
+const MyHrHome = L(my, 'MyHrHome');
+const MySlips = L(my, 'MySlips');
+const MyLeave = L(my, 'MyLeave');
+const MyDocuments = L(my, 'MyDocuments');
+const MyTax = L(my, 'MyTax');
+const MyTeam = L(my, 'MyTeam');
+
 const set = () => import('./pages/settings');
 const CompanySettings = L(set, 'CompanySettings');
 const UsersSettings = L(set, 'UsersSettings');
@@ -151,8 +170,8 @@ function PortalOnly({ children }: { children: ReactNode }) {
 }
 
 function StaffOnly({ children }: { children: ReactNode }) {
-  const { isPortal } = useAuth();
-  return isPortal ? <Navigate to="/portal" replace /> : <>{children}</>;
+  const { isPortal, isEmployeeOnly } = useAuth();
+  return isPortal ? <Navigate to="/portal" replace /> : isEmployeeOnly ? <Navigate to="/my-hr" replace /> : <>{children}</>;
 }
 
 function PlatformGate() {
@@ -267,6 +286,24 @@ export default function App() {
           <Route path="/tickets/:id" element={<StaffOnly><TicketDetail /></StaffOnly>} />
           <Route path="/ticket-categories" element={<StaffOnly><CategoriesPage /></StaffOnly>} />
           <Route path="/reports/:type" element={<StaffOnly><ReportsPage /></StaffOnly>} />
+          <Route path="/employees" element={<StaffOnly><EmployeesPage /></StaffOnly>} />
+          <Route path="/employees/new" element={<StaffOnly><EmployeeFormPage /></StaffOnly>} />
+          <Route path="/employees/:id" element={<StaffOnly><EmployeeDetail /></StaffOnly>} />
+          <Route path="/employees/:id/edit" element={<StaffOnly><EmployeeFormPage /></StaffOnly>} />
+          <Route path="/payroll" element={<StaffOnly><PayrollPage /></StaffOnly>} />
+          <Route path="/payroll-settings" element={<StaffOnly><PayrollSettingsPage /></StaffOnly>} />
+          <Route path="/payroll/:id" element={<StaffOnly><PayrollRunPage /></StaffOnly>} />
+
+          <Route path="/leave" element={<StaffOnly><LeavePage /></StaffOnly>} />
+          <Route path="/payroll-reports" element={<StaffOnly><PayrollReportsPage /></StaffOnly>} />
+
+          <Route path="/my-hr" element={<MyHrHome />} />
+          <Route path="/my-hr/payslips" element={<MySlips />} />
+          <Route path="/my-hr/leave" element={<MyLeave />} />
+          <Route path="/my-hr/documents" element={<MyDocuments />} />
+          <Route path="/my-hr/tax" element={<MyTax />} />
+          <Route path="/my-hr/team" element={<MyTeam />} />
+
           <Route path="/settings" element={<Navigate to="/settings/company" replace />} />
           <Route path="/settings/company" element={<StaffOnly><CompanySettings /></StaffOnly>} />
           <Route path="/settings/users" element={<StaffOnly><UsersSettings /></StaffOnly>} />

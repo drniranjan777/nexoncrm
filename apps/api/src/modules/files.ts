@@ -14,7 +14,7 @@ import { ticketScope } from './support.js';
 
 export const filesRouter = Router();
 
-const ENTITY_TYPES = ['project', 'customer', 'ticket', 'feedback', 'invoice', 'quotation', 'proforma', 'expense', 'payment', 'email', 'general', 'branding'] as const;
+const ENTITY_TYPES = ['project', 'customer', 'ticket', 'feedback', 'invoice', 'quotation', 'proforma', 'expense', 'payment', 'email', 'employee', 'general', 'branding'] as const;
 type EntityType = (typeof ENTITY_TYPES)[number];
 
 /** Checks that the caller can see the record a file is attached to. Files inherit their parent's access rules. */
@@ -59,6 +59,11 @@ async function assertEntityAccess(req: Request, entityType: string | null, entit
       if (!can(req, 'payments.read')) throw forbidden();
       if (!(await prisma.payment.findFirst({ where: { id: entityId ?? '', tenantId: t }, select: { id: true } }))) throw notFound('Payment');
       return;
+    case 'employee':
+      // Identity papers and letters: only the people who maintain employee records.
+      if (!can(req, 'employees.manage')) throw forbidden();
+      if (!(await prisma.employee.findFirst({ where: { id: entityId ?? '', tenantId: t }, select: { id: true } }))) throw notFound('Employee');
+      return;
     case 'email':
       // Ad-hoc email attachments are tied to the uploader only.
       if (!can(req, 'files.upload')) throw forbidden();
@@ -83,6 +88,7 @@ async function visibleFilesWhere(req: Request): Promise<Prisma.FileObjectWhereIn
   if (can(req, 'proforma.read')) or.push({ entityType: 'proforma' });
   if (can(req, 'invoices.read')) or.push({ entityType: 'expense' });
   if (can(req, 'payments.read')) or.push({ entityType: 'payment' });
+  if (can(req, 'employees.manage')) or.push({ entityType: 'employee' });
   or.push({ entityType: 'email', uploadedById: req.user!.id });
   if (can(req, 'projects.read')) or.push({ entityType: 'project' });
   else if (can(req, 'projects.read_assigned')) {

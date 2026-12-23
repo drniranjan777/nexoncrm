@@ -19,6 +19,13 @@ import { companyFinanceRouter } from './companyFinance.js';
 import { proformaRouter } from './proforma.js';
 import { taxesRouter } from './taxes.js';
 import { tenantMailRouter } from './mailSettings.js';
+import { employeesRouter } from './employees.js';
+import { payrollRouter } from './payroll.js';
+import { exitsRouter } from './exits.js';
+import { leaveRouter } from './leave.js';
+import { payrollReportsRouter } from './payrollReports.js';
+import { selfServiceRouter } from './selfService.js';
+import { employeeLoginRouter } from './employeeLogin.js';
 
 // Every router mounted here runs after requireTenant, so req.ctx is always set.
 export const tenantRouter = Router();
@@ -30,6 +37,7 @@ tenantRouter.use(['/projects', '/milestones', '/team-assignments'], requireModul
 tenantRouter.use(['/tickets', '/ticket-categories', '/kb'], requireModule('support'));
 tenantRouter.use(['/products', '/quotations', '/proforma-invoices', '/tax-rates', '/invoices', '/payments', '/credit-notes', '/recurring-invoices', '/expenses', '/expense-categories'], requireModule('finance'));
 tenantRouter.use(['/reports', '/reports-center', '/gst'], requireModule('reports'));
+tenantRouter.use(['/employees', '/hr', '/payroll', '/my-hr'], requireModule('payroll'));
 
 tenantRouter.use(customersRouter);
 tenantRouter.use(crmRouter);
@@ -50,3 +58,10 @@ tenantRouter.use(notificationsRouter);
 tenantRouter.use(billingRouter);
 tenantRouter.use(commsRouter);
 tenantRouter.use(insightsRouter);
+tenantRouter.use(employeesRouter);
+tenantRouter.use(payrollRouter);
+tenantRouter.use(exitsRouter);
+tenantRouter.use(leaveRouter);
+tenantRouter.use(payrollReportsRouter);
+tenantRouter.use(selfServiceRouter);
+tenantRouter.use(employeeLoginRouter);

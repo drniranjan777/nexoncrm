@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { TenantStatus } from '@prisma/client';
+import { FREE_ROLES } from '../lib/permissions.js';
 import { prisma } from '../lib/db.js';
 import { config } from '../lib/config.js';
 import { audit } from '../lib/audit.js';
@@ -21,7 +22,7 @@ export const platformRouter = Router();
 platformRouter.use(requireSuperAdmin);
 platformRouter.use(platformMailRouter);
 
-export const MODULES = ['crm', 'feedback', 'projects', 'support', 'finance', 'reports', 'ai'] as const;
+export const MODULES = ['crm', 'feedback', 'projects', 'support', 'finance', 'payroll', 'reports', 'ai'] as const;
 
 platformRouter.get('/overview', async (_req, res) => {
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
@@ -100,7 +101,7 @@ platformRouter.get('/tenants/:id', async (req, res) => {
       select: { id: true, status: true, role: { select: { key: true, name: true } }, user: { select: { id: true, name: true, email: true, lastLoginAt: true } } },
     }),
     Promise.all([
-      prisma.membership.count({ where: { tenantId: tenant.id, status: 'ACTIVE', role: { key: { not: 'customer' } } } }),
+      prisma.membership.count({ where: { tenantId: tenant.id, status: 'ACTIVE', role: { key: { notIn: FREE_ROLES } } } }),
       prisma.customer.count({ where: { tenantId: tenant.id } }),
       prisma.project.count({ where: { tenantId: tenant.id } }),
       prisma.invoice.count({ where: { tenantId: tenant.id } }),
@@ -176,6 +177,8 @@ platformRouter.delete('/tenants/:id', async (req, res) => {
     await tx.recurringProfile.deleteMany({ where: { tenantId: tenant.id } });
     await tx.quotation.deleteMany({ where: { tenantId: tenant.id } });
     await tx.proformaInvoice.deleteMany({ where: { tenantId: tenant.id } });
+    await tx.payrollRun.deleteMany({ where: { tenantId: tenant.id } });
+    await tx.employee.deleteMany({ where: { tenantId: tenant.id } });
     await tx.tenant.delete({ where: { id: tenant.id } });
   }, { timeout: 120_000 });
   // Stored files go after the records; a failed removal only leaves an orphaned object behind.

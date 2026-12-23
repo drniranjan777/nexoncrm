@@ -38,9 +38,9 @@ export function FileManager({ entityType, entityId, allowCustomerVisibility }: {
   const [visible, setVisible] = useState(false);
   const key = ['/files', { entityType, entityId }];
   const files = useQuery({ queryKey: key, queryFn: () => api.get<Paged<FileItem>>('/files', { entityType, entityId, pageSize: 100 }) });
-  const upload = useAction(async (list: FileList) => {
+  const upload = useAction(async (list: File[]) => {
     const fd = new FormData();
-    Array.from(list).forEach((f) => fd.append('files', f));
+    list.forEach((f) => fd.append('files', f));
     fd.append('entityType', entityType);
     if (entityId) fd.append('entityId', entityId);
     fd.append('visibility', visible ? 'customer' : 'internal');
@@ -53,7 +53,7 @@ export function FileManager({ entityType, entityId, allowCustomerVisibility }: {
       {can('files.upload') && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <input ref={input} type="file" multiple className="hidden" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
-            onChange={(e) => { if (e.target.files?.length) upload.mutate(e.target.files); e.target.value = ''; }} />
+            onChange={(e) => { const list = Array.from(e.target.files ?? []); if (list.length) upload.mutate(list); e.target.value = ''; }} />
           <Button variant="secondary" onClick={() => input.current?.click()} loading={upload.isPending}><Upload /> Upload files</Button>
           {allowCustomerVisibility && <label className="flex items-center gap-2 text-[13px] text-slate-600"><Switch checked={visible} onCheckedChange={setVisible} /> Visible to customer</label>}
           <span className="text-xs text-muted">PDF, images, Office documents · up to 15 MB each</span>

@@ -87,6 +87,7 @@ export async function provisionTenant(
   await tx.ticketCategory.createMany({
     data: ['General', 'Bug / Issue', 'Change Request', 'Billing', 'Hosting & Domain'].map((name) => ({ tenantId: tenant.id, name })),
   });
+  await tx.leaveType.create({ data: { tenantId: tenant.id, name: 'Unpaid leave', paid: false } });
   await enableCatalogFor(tenant.id, tx);
   await seedTaxRates(tenant.id, tx);
   return tenant;

@@ -57,11 +57,11 @@ export function requirePerm(...perms: Permission[]) {
   };
 }
 
-/** Staff only: any permission besides customer-portal access. Keeps portal users out of internal data. */
+/** Staff only: any permission besides customer-portal access. Keeps portal users and employees without a role out of internal data. */
 export function requireStaff(req: Request, _res: Response, next: NextFunction) {
   if (!req.ctx) return next(unauthorized());
   if ([...req.ctx.permissions].some((p) => p !== 'portal.access')) return next();
-  next(forbidden('Not available in the customer portal'));
+  next(forbidden('Only for staff members'));
 }
 
 /** Module entitlement from the subscription plan. An empty module list means all modules. */

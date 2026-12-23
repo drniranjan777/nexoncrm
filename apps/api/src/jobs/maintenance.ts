@@ -1,6 +1,7 @@
 import { prisma } from '../lib/db.js';
 import { notify } from '../lib/notify.js';
 import { runDueRecurringProfiles } from '../modules/billing.js';
+import { remindUnpaidPayroll } from '../modules/payroll.js';
 
 /**
  * Periodic housekeeping. Every query is scoped per tenant via the rows it touches;
@@ -50,5 +51,8 @@ export async function runMaintenance(now = new Date()) {
   // 5. Recurring invoices that are due
   const recurringCreated = await runDueRecurringProfiles(now);
 
-  return { recurringCreated, overdueInvoices: overdue.count, reminders: dueTasks.length, expiredQuotations: expired.count, expiredProforma: expiredProforma.count, expiredTrials: trials.count };
+  // 6. Last month's salaries not marked paid
+  const payrollReminders = await remindUnpaidPayroll(now);
+
+  return { payrollReminders, recurringCreated, overdueInvoices: overdue.count, reminders: dueTasks.length, expiredQuotations: expired.count, expiredProforma: expiredProforma.count, expiredTrials: trials.count };
 }

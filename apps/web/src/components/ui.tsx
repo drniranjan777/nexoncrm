@@ -173,8 +173,8 @@ const STATUS_TONES: Record<string, Tone> = {
   NEW: 'blue', OPEN: 'blue', TODO: 'gray', DRAFT: 'gray', PLANNING: 'gray', PENDING: 'gray', NOT_STARTED: 'gray', PROSPECT: 'violet',
   UNDER_REVIEW: 'violet', ASSIGNED: 'violet', CONTACTED: 'violet', QUALIFIED: 'violet', MEETING_SCHEDULED: 'violet', REVIEW: 'violet',
   IN_PROGRESS: 'amber', PROPOSAL_SENT: 'amber', NEGOTIATION: 'amber', SENT: 'amber', ISSUED: 'blue', PARTIALLY_PAID: 'amber', WAITING_FOR_CUSTOMER: 'amber', ON_HOLD: 'gray', TRIAL: 'violet', PAST_DUE: 'amber',
-  RESOLVED: 'green', CLOSED: 'gray', DONE: 'green', WON: 'green', PAID: 'green', ACCEPTED: 'green', COMPLETED: 'green', ACTIVE: 'green', CONVERTED: 'green', VIEWED: 'blue', DELIVERED: 'green', QUEUED: 'gray', NOT_CONFIGURED: 'amber', FAILED: 'red', BOUNCED: 'red',
-  LOST: 'red', OVERDUE: 'red', VOID: 'gray', WRITTEN_OFF: 'violet', STOPPED: 'gray', UNUSED: 'amber', CANCELLED: 'red', REJECTED: 'red', EXPIRED: 'red', URGENT: 'red', HIGH: 'amber', MEDIUM: 'blue', LOW: 'gray', SUSPENDED: 'red', DISABLED: 'red', INACTIVE: 'gray',
+  RESOLVED: 'green', APPROVED: 'green', CLOSED: 'gray', DONE: 'green', WON: 'green', PAID: 'green', ACCEPTED: 'green', COMPLETED: 'green', ACTIVE: 'green', CONVERTED: 'green', VIEWED: 'blue', DELIVERED: 'green', QUEUED: 'gray', NOT_CONFIGURED: 'amber', FAILED: 'red', BOUNCED: 'red',
+  LOST: 'red', OVERDUE: 'red', VOID: 'gray', WRITTEN_OFF: 'violet', STOPPED: 'gray', UNUSED: 'amber', CANCELLED: 'red', REJECTED: 'red', EXPIRED: 'red', URGENT: 'red', HIGH: 'amber', MEDIUM: 'blue', LOW: 'gray', SUSPENDED: 'red', DISABLED: 'red', INACTIVE: 'gray', NOTICE: 'amber', RELIEVED: 'gray', LOCKED: 'blue',
 };
 
 export function StatusBadge({ status, className }: { status?: string | null; className?: string }) {
@@ -338,7 +338,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
 
 export const Tabs = TabsPrimitive.Root;
 export function TabsList({ className, ...p }: TabsPrimitive.TabsListProps) {
-  return <TabsPrimitive.List className={cn('scrollbar-thin flex gap-1 overflow-x-auto border-b border-line', className)} {...p} />;
+  return <TabsPrimitive.List className={cn('scrollbar-thin flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line', className)} {...p} />;
 }
 export function TabsTrigger({ className, ...p }: TabsPrimitive.TabsTriggerProps) {
   return <TabsPrimitive.Trigger className={cn('-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:text-ink data-[state=active]:border-brand-700 data-[state=active]:text-brand-800', className)} {...p} />;

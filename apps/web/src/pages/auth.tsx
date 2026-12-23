@@ -238,7 +238,7 @@ export function AcceptInvite() {
   const token = params.get('token') ?? '';
   const { setMe } = useAuth();
   const navigate = useNavigate();
-  const info = useQuery({ queryKey: ['invite', token], queryFn: () => api.get<{ email: string; tenantName: string; roleName: string; hasAccount: boolean }>(`/auth/invitations/${token}`), enabled: !!token, retry: false });
+  const info = useQuery({ queryKey: ['invite', token], queryFn: () => api.get<{ email: string; tenantName: string; roleName: string; hasAccount: boolean; forEmployee?: boolean }>(`/auth/invitations/${token}`), enabled: !!token, retry: false });
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -249,7 +249,7 @@ export function AcceptInvite() {
       setMe(me);
       toast.success(`Welcome to ${info.data?.tenantName}`);
       const m = me.memberships.find((x) => x.tenant.name === info.data?.tenantName);
-      navigate(m?.role.key === 'customer' ? '/portal' : '/');
+      navigate(m?.role.key === 'customer' ? '/portal' : info.data?.forEmployee ? '/my-hr' : '/');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { prisma } from '../lib/db.js';
@@ -127,39 +127,55 @@ companyFinanceRouter.patch('/settings/authorization', requirePerm('settings.mana
   res.json({ ...t, companyName: t.legalName ?? t.name });
 });
 
-companyFinanceRouter.post('/settings/authorization/:kind', requirePerm('settings.manage'), (req, res, next) => {
+type ImageField = 'sealFileId' | 'signatureFileId' | 'hrSealFileId' | 'hrSignatureFileId';
+
+/** Receives one seal/signature image in the "file" field. Shared with the HR seal and signature in payroll.ts. */
+export function uploadAuthorizationImage(req: Request, res: Response, next: NextFunction) {
   imageUpload.single('file')(req, res, (err: unknown) => {
     if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') return next(badRequest('The image must be 2 MB or smaller'));
     next(err);
   });
-}, async (req, res) => {
-  const kind = kindOf(req.params.kind);
+}
+
+export async function storeAuthorizationImage(req: Request, field: ImageField, name: string, action: string) {
   if (!req.file) throw badRequest('Choose an image to upload');
   const png = await normalizeAuthorizationImage(req.file.buffer);
-  const [stored] = await storeUploads(tid(req), [{ ...req.file, buffer: png, size: png.length, mimetype: 'image/png', originalname: `${kind}.png` }], {
-    entityType: 'authorization', entityId: kind, uploadedById: req.user!.id,
+  const [stored] = await storeUploads(tid(req), [{ ...req.file, buffer: png, size: png.length, mimetype: 'image/png', originalname: `${name}.png` }], {
+    entityType: 'authorization', entityId: name, uploadedById: req.user!.id,
   });
   // The previous image is kept (not deleted) so documents already sent with it still render it.
-  await prisma.tenant.update({ where: { id: tid(req) }, data: { [KINDS[kind]]: stored.id } });
-  await audit(req, { action: `settings.${kind}_upload`, entityType: 'file', entityId: stored.id });
-  res.status(201).json({ fileId: stored.id });
-});
+  await prisma.tenant.update({ where: { id: tid(req) }, data: { [field]: stored.id } });
+  await audit(req, { action, entityType: 'file', entityId: stored.id });
+  return { fileId: stored.id };
+}
 
-companyFinanceRouter.delete('/settings/authorization/:kind', requirePerm('settings.manage'), async (req, res) => {
-  const kind = kindOf(req.params.kind);
-  await prisma.tenant.update({ where: { id: tid(req) }, data: { [KINDS[kind]]: null } });
-  await audit(req, { action: `settings.${kind}_remove` });
-  res.json({ ok: true });
-});
+export async function removeAuthorizationImage(req: Request, field: ImageField, action: string) {
+  await prisma.tenant.update({ where: { id: tid(req) }, data: { [field]: null } });
+  await audit(req, { action });
+  return { ok: true };
+}
 
-companyFinanceRouter.get('/settings/authorization/:kind/image', requirePerm('settings.manage'), async (req, res) => {
-  const kind = kindOf(req.params.kind);
-  const t = await prisma.tenant.findUniqueOrThrow({ where: { id: tid(req) }, select: { sealFileId: true, signatureFileId: true } });
-  const fileId = t[KINDS[kind]];
+export async function sendAuthorizationImage(req: Request, res: Response, field: ImageField) {
+  const t = await prisma.tenant.findUniqueOrThrow({ where: { id: tid(req) }, select: { sealFileId: true, signatureFileId: true, hrSealFileId: true, hrSignatureFileId: true } });
+  const fileId = t[field];
   const file = fileId ? await prisma.fileObject.findFirst({ where: { id: fileId, tenantId: tid(req), entityType: 'authorization' } }) : null;
   if (!file) throw notFound('Image');
   res.setHeader('Content-Type', file.mimeType);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   (await getObjectStream(file.storageKey)).on('error', () => res.destroy()).pipe(res);
+}
+
+companyFinanceRouter.post('/settings/authorization/:kind', requirePerm('settings.manage'), uploadAuthorizationImage, async (req, res) => {
+  const kind = kindOf(req.params.kind);
+  res.status(201).json(await storeAuthorizationImage(req, KINDS[kind], kind, `settings.${kind}_upload`));
+});
+
+companyFinanceRouter.delete('/settings/authorization/:kind', requirePerm('settings.manage'), async (req, res) => {
+  const kind = kindOf(req.params.kind);
+  res.json(await removeAuthorizationImage(req, KINDS[kind], `settings.${kind}_remove`));
+});
+
+companyFinanceRouter.get('/settings/authorization/:kind/image', requirePerm('settings.manage'), async (req, res) => {
+  await sendAuthorizationImage(req, res, KINDS[kindOf(req.params.kind)]);
 });
